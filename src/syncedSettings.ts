@@ -16,7 +16,14 @@ const OVERRIDE_PREFIX = 'routine_override:';
 // Claves "planas": clave sincronizada -> clave de localStorage donde vive su JSON.
 const FLAT_KEYS: Record<string, string> = {
   custom_routines: 'dermatique_custom_routines',
-  routine_selections: 'dermatique_routine_selections'
+  routine_selections: 'dermatique_routine_selections',
+  appointments: 'dermatique_appointments',
+  services: 'dermatique_services',
+  availability: 'dermatique_availability',
+  payments: 'dermatique_payments',
+  packages: 'dermatique_packages',
+  booking_token: 'dermatique_booking_token',
+  routine_tokens: 'dermatique_routine_tokens'
 };
 
 type Meta = Record<string, string>; // clave -> updatedAt ISO de la última edición local conocida

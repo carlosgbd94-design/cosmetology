@@ -8,6 +8,7 @@ import { validateStateTransition } from './stateMachine';
 import { decryptData, sha256 } from './crypto';
 import { ClinicalReportPDF } from './ClinicalReportPDF';
 import { RoutinePDF } from './RoutinePDF';
+import { RoutineShareModal, IntakeLinkModal, buildRoutinePayload } from './ShareModals';
 import { pdf } from '@react-pdf/renderer';
 import Fuse from 'fuse.js';
 import * as XLSX from 'xlsx';
@@ -666,6 +667,8 @@ export default function App() {
 
   // State PDF choice modal
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
+  const [isRoutineShareOpen, setIsRoutineShareOpen] = useState(false);
+  const [isIntakeLinkOpen, setIsIntakeLinkOpen] = useState(false);
   const [pdfPreview, setPdfPreview] = useState<{ url: string; title: string; fileName: string } | null>(null);
 
   // Bug Report Modal State
@@ -4933,7 +4936,8 @@ export default function App() {
                       <span className="font-outfit text-xs font-bold text-slate-800 dark:text-white uppercase tracking-wider">Seguimiento de Pacientes</span>
                       <p className="text-[11px] text-slate-500 dark:text-luxe-400">Busca y selecciona un paciente existente para no duplicar datos y cargar su historial clínico.</p>
                     </div>
-                    <div className="w-full md:w-80">
+                    <div className="w-full md:w-80 space-y-2">
+                      <button type="button" data-testid="open-intake-link" onClick={() => setIsIntakeLinkOpen(true)} className="w-full rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] font-bold text-amber-600 dark:text-amber-400">Enviar historia clínica por enlace</button>
                       <select
                         value={selectedPatientId}
                         onChange={e => handleSelectPatient(e.target.value)}
@@ -7545,6 +7549,43 @@ export default function App() {
         </div>
       )}
 
+      {isRoutineShareOpen && (
+        <RoutineShareModal
+          onClose={() => setIsRoutineShareOpen(false)}
+          payload={buildRoutinePayload(prescriptionsList, 'Xarixuri Cosmetología', (patientForm.firstName || 'clienta').trim(), patientForm.recommendations || '')}
+          patientKey={patientForm.id || selectedPatientId || `${patientForm.firstName}-${patientForm.phone}` || 'borrador'}
+          phone={patientForm.phone}
+        />
+      )}
+      {isIntakeLinkOpen && (
+        <IntakeLinkModal
+          onClose={() => setIsIntakeLinkOpen(false)}
+          clinic="Xarixuri Cosmetología"
+          onLoad={a => {
+            const notes = [
+              a.reason && `Motivo: ${a.reason}`,
+              a.currentRoutine && `Rutina actual: ${a.currentRoutine}`,
+              (a.sun || a.water || a.sleep) && `Hábitos: sol ${a.sun || '—'}, agua ${a.water || '—'}, sueño ${a.sleep || '—'}, fuma: ${a.smoking}`,
+              a.pregnancy && a.pregnancy !== 'no' && `Atención: ${a.pregnancy}`,
+              a.notes && `Otros: ${a.notes}`
+            ].filter(Boolean).join('\n');
+            setPatientForm(prev => ({
+              ...prev,
+              firstName: a.firstName || prev.firstName,
+              lastName: a.lastName || prev.lastName,
+              dateOfBirth: a.dateOfBirth || prev.dateOfBirth,
+              phone: a.phone || prev.phone,
+              email: a.email || prev.email,
+              allergies: a.allergies || prev.allergies,
+              medicalConditions: a.conditions || prev.medicalConditions,
+              currentMedications: a.medications ? JSON.stringify(a.medications.split(/[,;\n]/).map(x => x.trim()).filter(Boolean)) : prev.currentMedications,
+              clinicalNotes: [prev.clinicalNotes, notes && `— Historia clínica por enlace —\n${notes}`].filter(Boolean).join('\n\n')
+            }));
+            showToastMsg(`Historia clínica de ${a.firstName} cargada en la ficha. Revisa y guarda.`, 'success');
+          }}
+        />
+      )}
+
       {/* PDF Download Choice Modal */}
       {isPdfModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 transition-all duration-300">
@@ -7573,6 +7614,9 @@ export default function App() {
 
               <div className="rounded-2xl border border-amber-500/30 p-3 space-y-2" data-testid="routine-pdf-options">
                 <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Rutina visual para la clienta</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" data-testid="open-routine-link" onClick={() => { if (prescriptionsList.length === 0) { showToastMsg('Agrega productos al protocolo de apoyo para compartir la rutina.', 'error'); return; } setIsPdfModalOpen(false); setIsRoutineShareOpen(true); }} className="col-span-2 py-2 rounded-xl text-[11px] font-bold text-white bg-gradient-to-r from-amber-500 to-amber-600">Compartir enlace (portal de la clienta)</button>
+                </div>
                 <div className="grid grid-cols-3 gap-2">
                   <button type="button" onClick={() => triggerRoutinePdf('preview')} className="py-2 rounded-xl text-[11px] font-bold border border-amber-500/40 text-amber-600 dark:text-amber-400">Ver</button>
                   <button type="button" onClick={() => triggerRoutinePdf('download')} className="py-2 rounded-xl text-[11px] font-bold border border-amber-500/40 text-amber-600 dark:text-amber-400">Descargar</button>

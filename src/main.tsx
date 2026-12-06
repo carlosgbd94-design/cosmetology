@@ -5,6 +5,7 @@ import './index.css';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { initGlobalErrorHandling } from './errorHandler.ts';
 import { MobileUploadPage } from './MobileUploadPage.tsx';
+import { RoutinePortalPage, IntakeFormPage, BookingPage } from './PublicPages.tsx';
 
 // Initialize background error monitoring
 initGlobalErrorHandling();
@@ -17,12 +18,22 @@ const urlParams = new URLSearchParams(window.location.search);
 const mobileUploadToken = urlParams.get('mobileUpload');
 const mobileUploadSlot = urlParams.get('slot') || '';
 const mobileUploadSide = urlParams.get('side') || '';
+// Enlaces públicos para clientas (también sin login/licencia): rutina, historia clínica y reservas.
+const routineToken = urlParams.get('routine');
+const intakeToken = urlParams.get('intake');
+const bookToken = urlParams.get('book');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
       {mobileUploadToken ? (
         <MobileUploadPage token={mobileUploadToken} slotLabel={mobileUploadSlot} sideLabel={mobileUploadSide} />
+      ) : routineToken ? (
+        <RoutinePortalPage token={routineToken} />
+      ) : intakeToken ? (
+        <IntakeFormPage token={intakeToken} />
+      ) : bookToken ? (
+        <BookingPage token={bookToken} />
       ) : (
         <App />
       )}
