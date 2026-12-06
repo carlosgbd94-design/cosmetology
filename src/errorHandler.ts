@@ -35,6 +35,10 @@ console.error = (...args) => {
   originalConsoleError(...args);
 };
 
+// En desarrollo local (npm run dev / pruebas en localhost) los errores NO se mandan a Discord:
+// solo salen en la consola. Los reportes manuales de usuario sí se envían siempre.
+const IS_LOCAL_DEV = typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+
 // Rate limiting state for automatic errors to prevent spam
 let lastAutoReportTime = 0;
 const AUTO_REPORT_COOLDOWN = 60000; // 1 minute cooldown per automatic error
@@ -109,6 +113,7 @@ async function sendToDiscord(
  */
 export function initGlobalErrorHandling() {
   window.addEventListener('error', (event) => {
+    if (IS_LOCAL_DEV) return;
     const now = Date.now();
     if (now - lastAutoReportTime < AUTO_REPORT_COOLDOWN) return; // Prevent spam
     lastAutoReportTime = now;
@@ -122,6 +127,7 @@ export function initGlobalErrorHandling() {
   });
 
   window.addEventListener('unhandledrejection', (event) => {
+    if (IS_LOCAL_DEV) return;
     const now = Date.now();
     if (now - lastAutoReportTime < AUTO_REPORT_COOLDOWN) return; 
     lastAutoReportTime = now;
@@ -156,6 +162,7 @@ export async function sendManualReport(userMessage: string, section?: string, fi
  * Used by ErrorBoundary to report React crashes
  */
 export function reportReactError(error: Error, componentStack: string) {
+  if (IS_LOCAL_DEV) return;
   sendToDiscord(
     '💥 Cuelgue de Aplicación (React Crash)',
     `**Mensaje:** ${error.message}\n\n**Stack:**\n\`\`\`js\n${error.stack}\n\`\`\`,`,
