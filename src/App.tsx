@@ -12,6 +12,8 @@ import { AgendaTab, useAgendaData, ClientRef } from './AgendaTab';
 import { FinanceTab, useFinanceData } from './FinanceTab';
 import { DashboardTab } from './DashboardTab';
 import { AtlasTab } from './AtlasTab';
+import { AssistantsModal } from './AssistantsModal';
+import { Assistant, AppModule, getActiveAssistantId, readAssistants, setActiveAssistantId, checkOwnerPin } from './assistants';
 import { RoutineShareModal, IntakeLinkModal, buildRoutinePayload } from './ShareModals';
 import { pdf } from '@react-pdf/renderer';
 import Fuse from 'fuse.js';
@@ -564,6 +566,23 @@ export default function App() {
   const [records, setRecords] = useState<Consultation[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
   // Agenda, reservas, pagos y tablero (módulos nuevos; ver agenda.ts / AgendaTab.tsx / FinanceTab.tsx)
+  // Modo asistente de este dispositivo (ver assistants.ts): limita pestañas y oculta acciones del dueño.
+  const [assistantId, setAssistantId] = useState<string>(() => getActiveAssistantId());
+  const [isAssistantsOpen, setIsAssistantsOpen] = useState(false);
+  const activeAssistant: Assistant | null = useMemo(() => readAssistants().find(a => a.id === assistantId) || null, [assistantId, isAssistantsOpen]);
+  const canUseModule = (m: AppModule) => !activeAssistant || activeAssistant.modules.includes(m);
+  useEffect(() => {
+    if (activeAssistant && !activeAssistant.modules.includes(activeTab as AppModule)) {
+      const first = (['dashboard', 'generator', 'agenda', 'finanzas', 'atlas', 'inventory', 'records'] as const).find(t => activeAssistant.modules.includes(t));
+      if (first) setActiveTab(first);
+    }
+  }, [activeAssistant, activeTab]);
+  const exitAssistantMode = async () => {
+    const pin = window.prompt('PIN del dueño para salir del modo asistente:');
+    if (pin === null) return;
+    if (await checkOwnerPin(pin)) { setActiveAssistantId(''); setAssistantId(''); showToastMsg('Modo dueño activado.', 'success'); }
+    else showToastMsg('PIN incorrecto.', 'error');
+  };
   const agendaData = useAgendaData();
   const financeData = useFinanceData();
   const agendaClients: ClientRef[] = useMemo(
@@ -4791,12 +4810,12 @@ export default function App() {
             
             <div className="flex items-center gap-2 md:hidden">
               <button onClick={toggleTheme} className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-luxe-300 flex items-center justify-center"><Sun className="w-4.5 h-4.5" /></button>
-              <button onClick={handleLogout} className="w-10 h-10 rounded-xl bg-red-100/50 dark:bg-red-500/10 text-red-600 flex items-center justify-center"><Lock className="w-4.5 h-4.5" /></button>
+              {activeAssistant ? <button type="button" onClick={exitAssistantMode} className="px-3 py-2 rounded-xl bg-emerald-100 text-emerald-700 text-[11px] font-bold">{activeAssistant.name} · Salir</button> : <button onClick={handleLogout} className="w-10 h-10 rounded-xl bg-red-100/50 dark:bg-red-500/10 text-red-600 flex items-center justify-center"><Lock className="w-4.5 h-4.5" /></button>}
             </div>
           </div>
 
           <div className="flex w-full md:w-auto bg-slate-100 dark:bg-white/5 border border-slate-200/30 dark:border-white/5 p-1 rounded-2xl">
-            {(['dashboard', 'generator', 'agenda', 'finanzas', 'atlas', 'inventory', 'records'] as const).map(tab => (
+            {(['dashboard', 'generator', 'agenda', 'finanzas', 'atlas', 'inventory', 'records'] as const).filter(tab => canUseModule(tab)).map(tab => (
               <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 md:flex-none px-5 py-2 rounded-xl text-xs font-semibold transition-all ${activeTab === tab ? 'bg-white text-slate-800 dark:bg-white/10 dark:text-white shadow-sm' : 'text-slate-500 dark:text-luxe-300'}`}>
                 {tab === 'generator' ? 'Generador de Fichas' : tab === 'inventory' ? 'Gestión de Catálogo' : tab === 'dashboard' ? 'Tablero' : tab === 'agenda' ? 'Agenda' : tab === 'finanzas' ? 'Pagos' : tab === 'atlas' ? 'Atlas' : 'Expedientes Clínicos'}
               </button>
@@ -4804,16 +4823,21 @@ export default function App() {
           </div>
 
           <div className="hidden md:flex items-center gap-2">
-            <button
+            {activeAssistant ? (
+              <button type="button" data-testid="exit-assistant" onClick={exitAssistantMode} className="px-3.5 py-2 rounded-xl bg-emerald-100 text-emerald-700 text-xs font-bold border border-emerald-300">Asistente: {activeAssistant.name} · Salir</button>
+            ) : (
+              <button type="button" data-testid="open-assistants" onClick={() => setIsAssistantsOpen(true)} className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-luxe-300 hover:text-amber-500 text-xs font-bold border border-slate-200/50 dark:border-white/5">Asistentes</button>
+            )}
+            {!activeAssistant && <button
               onClick={() => setIsBackupModalOpen(true)}
               className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-luxe-300 hover:text-amber-500 flex items-center gap-1.5 text-xs font-bold transition-all border border-slate-200/50 dark:border-white/5 shadow-sm"
               title="Centro de Respaldo y Copias de Seguridad de la Base de Datos"
             >
               <Database className="w-4 h-4 text-amber-500" />
               <span className="hidden lg:inline">Respaldo BD</span>
-            </button>
+            </button>}
 
-            <button
+            {!activeAssistant && <button
               onClick={() => setIsTrashModalOpen(true)}
               className="relative px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-luxe-300 hover:text-amber-500 flex items-center gap-1.5 text-xs font-bold transition-all border border-slate-200/50 dark:border-white/5 shadow-sm"
               title="Papelera de pacientes y visitas eliminados"
@@ -4825,10 +4849,10 @@ export default function App() {
                   {deletedPatients.length + deletedConsultationsWithNames.length}
                 </span>
               )}
-            </button>
+            </button>}
 
             <button onClick={toggleTheme} className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-luxe-300 flex items-center justify-center">{theme === 'light' ? <Moon className="w-4.5 h-4.5" /> : <Sun className="w-4.5 h-4.5" />}</button>
-            <button onClick={handleLogout} className="w-10 h-10 rounded-xl bg-red-100/50 dark:bg-red-500/10 text-red-600 flex items-center justify-center"><Lock className="w-4.5 h-4.5" /></button>
+            {!activeAssistant && <button onClick={handleLogout} className="w-10 h-10 rounded-xl bg-red-100/50 dark:bg-red-500/10 text-red-600 flex items-center justify-center"><Lock className="w-4.5 h-4.5" /></button>}
           </div>
         </div>
       </nav>
@@ -4844,6 +4868,7 @@ export default function App() {
             services={agendaData.services}
             payments={financeData.payments}
             products={products}
+            hideMoney={!!activeAssistant && !activeAssistant.canSeeMoney}
             newClientsThisMonth={patients.filter(p => !p.deletedAt && (p.createdAt || '').startsWith(new Date().toISOString().slice(0, 7))).length}
             onGo={setActiveTab}
           />
@@ -7576,6 +7601,12 @@ export default function App() {
         </div>
       )}
 
+      {isAssistantsOpen && (
+        <AssistantsModal
+          onClose={() => setIsAssistantsOpen(false)}
+          onEnter={a => { setActiveAssistantId(a.id); setAssistantId(a.id); setIsAssistantsOpen(false); setActiveTab(a.modules.includes('generator') ? 'generator' : (a.modules[0] || 'generator')); showToastMsg(`Modo asistente: ${a.name}.`, 'success'); }}
+        />
+      )}
       {isRoutineShareOpen && (
         <RoutineShareModal
           onClose={() => setIsRoutineShareOpen(false)}

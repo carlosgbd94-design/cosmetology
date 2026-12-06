@@ -8,8 +8,8 @@ import type { ClientRef } from './AgendaTab';
 import type { Product } from './types';
 
 // Tablero del día: todo lo que importa hoy en una sola pantalla.
-export function DashboardTab({ clients, appointments, services, payments, products, newClientsThisMonth, onGo }: {
-  clients: ClientRef[]; appointments: Appointment[]; services: Service[]; payments: Payment[]; products: Product[]; newClientsThisMonth: number; onGo: (tab: 'agenda' | 'finanzas' | 'inventory') => void;
+export function DashboardTab({ clients, appointments, services, payments, products, newClientsThisMonth, hideMoney = false, onGo }: {
+  clients: ClientRef[]; appointments: Appointment[]; services: Service[]; payments: Payment[]; products: Product[]; newClientsThisMonth: number; hideMoney?: boolean; onGo: (tab: 'agenda' | 'finanzas' | 'inventory') => void;
 }) {
   const now = new Date(); const todayKey = toDateKey(now); const monthKey = todayKey.slice(0, 7);
   const [requests, setRequests] = useState(0);
@@ -38,9 +38,9 @@ export function DashboardTab({ clients, appointments, services, payments, produc
       <div><h2 className="font-outfit text-2xl font-bold text-slate-800 dark:text-white">Tu día completo, en una pantalla</h2><p className="text-xs text-slate-500 dark:text-luxe-300">{now.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Kpi icon={<CalendarClock className="w-4 h-4" />} label="Citas de hoy" value={String(today.length)} testid="kpi-today" />
-        <Kpi icon={<Wallet className="w-4 h-4" />} label="Ingresos del mes" value={money(monthIncome)} testid="kpi-income" />
+        {!hideMoney && <Kpi icon={<Wallet className="w-4 h-4" />} label="Ingresos del mes" value={money(monthIncome)} testid="kpi-income" />}
         <Kpi icon={<Users className="w-4 h-4" />} label="Clientas nuevas (mes)" value={String(newClientsThisMonth)} testid="kpi-new" />
-        <Kpi icon={<Wallet className="w-4 h-4" />} label="Saldo pendiente" value={money(pendingTotal)} testid="kpi-pending" />
+        {!hideMoney && <Kpi icon={<Wallet className="w-4 h-4" />} label="Saldo pendiente" value={money(pendingTotal)} testid="kpi-pending" />}
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="liquid-glass rounded-3xl p-5 space-y-2" data-testid="today-list">
@@ -51,17 +51,17 @@ export function DashboardTab({ clients, appointments, services, payments, produc
           {upcoming.map(a => <p key={a.id} className="text-xs text-slate-600 dark:text-luxe-200">{parseLocal(a.start).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' })} {a.start.slice(11)} · {a.clientName}</p>)}
         </div>
         <div className="space-y-4">
-          <div className="liquid-glass rounded-3xl p-5" data-testid="trend">
+          {!hideMoney && <div className="liquid-glass rounded-3xl p-5" data-testid="trend">
             <p className="mb-3 font-outfit text-sm font-bold text-slate-800 dark:text-white">Tendencia de ingresos</p>
             <div className="flex h-28 items-end gap-2">{trend.map(t => <div key={t.label} className="flex flex-1 flex-col items-center gap-1"><div className="w-full rounded-t-lg bg-gradient-to-t from-amber-500 to-amber-300" style={{ height: `${Math.max(4, (t.total / max) * 100)}%` }} title={money(t.total)} /><span className="text-[10px] uppercase text-slate-400">{t.label}</span></div>)}</div>
-          </div>
+          </div>}
           <RoutineAdherenceCard clients={clients} />
           <div className="liquid-glass rounded-3xl p-5 space-y-2" data-testid="todo-list">
             <p className="font-outfit text-sm font-bold text-slate-800 dark:text-white">Pendientes</p>
             {requests > 0 && <button type="button" onClick={() => onGo('agenda')} className="flex w-full items-center gap-2 rounded-xl bg-amber-50 p-2.5 text-left text-xs font-semibold text-amber-700"><Inbox className="w-4 h-4" />{requests} solicitud(es) de reserva por confirmar</button>}
             {needReminder.length > 0 && <button type="button" onClick={() => onGo('agenda')} className="flex w-full items-center gap-2 rounded-xl bg-blue-50 p-2.5 text-left text-xs font-semibold text-blue-700"><CalendarClock className="w-4 h-4" />{needReminder.length} cita(s) por recordar en 48 h</button>}
             {birthdays.length > 0 && <div className="flex items-center gap-2 rounded-xl bg-pink-50 p-2.5 text-xs font-semibold text-pink-700"><Cake className="w-4 h-4" />Cumple años hoy: {birthdays.map(b => b.name).join(', ')}</div>}
-            {pendingTotal > 0 && <button type="button" onClick={() => onGo('finanzas')} className="flex w-full items-center gap-2 rounded-xl bg-red-50 p-2.5 text-left text-xs font-semibold text-red-700"><Wallet className="w-4 h-4" />Saldos por cobrar: {money(pendingTotal)}</button>}
+            {!hideMoney && pendingTotal > 0 && <button type="button" onClick={() => onGo('finanzas')} className="flex w-full items-center gap-2 rounded-xl bg-red-50 p-2.5 text-left text-xs font-semibold text-red-700"><Wallet className="w-4 h-4" />Saldos por cobrar: {money(pendingTotal)}</button>}
             {lowStock.length > 0 && <button type="button" onClick={() => onGo('inventory')} className="flex w-full items-center gap-2 rounded-xl bg-orange-50 p-2.5 text-left text-xs font-semibold text-orange-700"><AlertTriangle className="w-4 h-4" />Stock bajo: {lowStock.slice(0, 3).map(p => p.name).join(', ')}{lowStock.length > 3 ? '…' : ''}</button>}
             {requests === 0 && needReminder.length === 0 && birthdays.length === 0 && pendingTotal === 0 && lowStock.length === 0 && <p className="text-xs text-slate-400">Todo al día ✨</p>}
           </div>
