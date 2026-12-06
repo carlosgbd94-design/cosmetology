@@ -95,6 +95,13 @@ export function saveList(key: string, syncKey: string, list: unknown) {
   markSettingChanged(syncKey);
 }
 
+// Recordatorios automáticos por correo (los envía el Worker con cron; ver cloudflare-worker/license-worker.js).
+export interface ReminderSettings { enabled: boolean; clinicName: string }
+export function readReminderSettings(): ReminderSettings {
+  try { const v = JSON.parse(localStorage.getItem('dermatique_reminder_settings') || 'null'); return v && typeof v.enabled === 'boolean' ? v : { enabled: false, clinicName: '' }; } catch (e) { return { enabled: false, clinicName: '' }; }
+}
+export function saveReminderSettings(v: ReminderSettings) { saveList('dermatique_reminder_settings', 'reminder_settings', v); }
+
 export const uid = (p: string) => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 // ---- Fechas (siempre hora local de la clínica, sin zona horaria) ----

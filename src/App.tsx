@@ -4863,8 +4863,8 @@ export default function App() {
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-4 animate-fade-in backdrop-blur-md overflow-y-auto">
         <div className="w-full max-w-md p-8 rounded-[32px] bg-slate-900 border border-amber-500/30 shadow-2xl flex flex-col justify-center gap-6 relative my-auto">
           <div className="text-center flex flex-col items-center gap-2">
-            <img src="https://raw.githubusercontent.com/carlosgbd94-design/Logos/refs/heads/main/logo_xarixuri_cosmetolog_a-removebg-preview.png" alt="Xarixuri Cosmetología" className="h-16 w-auto object-contain dark:brightness-110 mb-1" />
-            <h2 className="font-outfit text-xl font-bold text-white">Estación Médica Estética</h2>
+            <p className="font-outfit text-4xl font-bold tracking-tight bg-gradient-to-r from-amber-300 to-amber-500 bg-clip-text text-transparent">Skinara</p>
+            <h2 className="font-outfit text-xl font-bold text-white">Software para cosmetólogas</h2>
             <div className="chip">
               <Lock className="w-3 h-3" /> Control de Licencia de Dispositivo
             </div>

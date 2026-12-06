@@ -6,7 +6,7 @@ import QRCode from 'qrcode';
 import { CalendarDays, ChevronLeft, ChevronRight, Copy, Plus, Trash2, X } from 'lucide-react';
 import {
   ACTIVE_STATUSES, Appointment, ApptStatus, Availability, DEFAULT_AVAILABILITY, DEFAULT_SERVICES, SERVICE_CATALOG, LS, STATUS_LABEL, Service,
-  addMinutes, parseLocal, readAvailability, saveList, toDateKey, toLocalIso, uid
+  addMinutes, parseLocal, readAvailability, readReminderSettings, saveList, saveReminderSettings, toDateKey, toLocalIso, uid
 } from './agenda';
 import { useStoredList } from './useStored';
 import { deletePublicResponse, fetchPublicResponses, markPublicResponseConsumed, newToken, publicUrl, publishPublicLink } from './publicLinks';
@@ -215,8 +215,14 @@ export function RemindersPanel({ clinic, clients, appointments, setAppointments 
   const today = md(now);
   const birthdays = clients.filter(c => c.dateOfBirth && (() => { const [, m, d] = c.dateOfBirth!.split('-').map(Number); return `${m}-${d}` === today; })());
   const sent = (id: string) => setAppointments(p => p.map(a => a.id === id ? { ...a, reminderSentAt: new Date().toISOString() } : a));
+  const [auto, setAuto] = useState(() => readReminderSettings());
+  const toggleAuto = (enabled: boolean) => { const v = { enabled, clinicName: clinic }; saveReminderSettings(v); setAuto(v); };
   return (
     <div className="space-y-3" data-testid="reminders-panel">
+      <label className="flex items-start gap-3 rounded-xl border border-amber-200/70 bg-amber-50/60 dark:bg-white/5 dark:border-white/10 p-3 text-xs cursor-pointer">
+        <input type="checkbox" data-testid="auto-reminders" className="mt-0.5 h-4 w-4 accent-amber-600" checked={auto.enabled} onChange={e => toggleAuto(e.target.checked)} />
+        <span><b className="text-slate-800 dark:text-white">Enviar recordatorios por correo automáticamente</b><br /><span className="text-slate-500">Se envía solo, 24 horas antes, a las citas pendientes o confirmadas que tengan correo (entre 8:00 y 21:00). Funciona aunque la app esté cerrada. El aviso por WhatsApp sigue siendo manual por ahora.</span></span>
+      </label>
       <p className={lab}>Citas en las próximas 48 h ({upcoming.length})</p>
       {upcoming.length === 0 && <p className="text-xs text-slate-400">No hay citas por recordar.</p>}
       {upcoming.map(a => {

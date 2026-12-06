@@ -5,7 +5,7 @@ import { CalendarDays, ClipboardList, CreditCard, FileHeart, Link2, ShieldCheck,
 // con tus datos reales (precio, promoción, testimonios autorizados, WhatsApp de contacto): lo que dejes vacío
 // simplemente no aparece. No se incluyen precios, pruebas gratis ni testimonios inventados.
 export const LANDING_CONFIG = {
-  brand: 'Xarixuri Cosmetología',
+  brand: 'Skinara',
   price: '' as string,            // p. ej. '$297 MXN / mes' (vacío = no se muestra la sección de precio)
   priceNote: '' as string,        // p. ej. 'Licencia por dispositivo, hasta 3 dispositivos'
   promo: '' as string,            // p. ej. 'Precio de lanzamiento hasta el 31 de enero'

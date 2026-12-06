@@ -1,4 +1,9 @@
 export default {
+  // Cron (cada 15 min): recordatorios automáticos de cita. Ver runReminders al final del archivo.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runReminders(env).catch(e => console.error('reminders', e)));
+  },
+
   async fetch(request, env, ctx) {
     const corsHeaders = {
       'Access-Control-Allow-Origin': '*',
@@ -319,11 +324,11 @@ async function accountForLicense(env, licenseKey) {
 
 async function sendCodeEmail(env, email, code) {
   if (!env.RESEND_API_KEY) return false;
-  const resp = await fetch('https://api.resend.com/emails', {
+  const resp = await fetch((env.RESEND_API_BASE || 'https://api.resend.com') + '/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: env.MAIL_FROM || 'Acceso <onboarding@resend.dev>',
+      from: env.MAIL_FROM || 'Skinara <onboarding@resend.dev>',
       to: [email],
       subject: `Tu código de acceso: ${code}`,
       html: `<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;padding:24px"><h2 style="margin:0 0 8px">Tu código de acceso</h2><p style="color:#555">Escríbelo en la pantalla de inicio. Vence en ${CODE_TTL_MIN} minutos.</p><p style="font-size:34px;letter-spacing:8px;font-weight:700;margin:20px 0">${code}</p><p style="color:#999;font-size:12px">Si no lo pediste, ignora este correo.</p></div>`
@@ -571,4 +576,111 @@ async function handleStripeWebhook(request, env, corsHeaders) {
   }
   await tursoQuery(env, `INSERT OR IGNORE INTO stripe_events (id, created_at) VALUES (?, ?)`, [event.id, new Date().toISOString()]);
   return json({ ok: true }, corsHeaders);
+}
+
+
+// ═════════════════════ Recordatorios automáticos de cita por correo ═════════════════════
+// Corre con el cron del Worker (cada 15 min). Para cada clínica que activó "recordatorios automáticos":
+// lee sus citas de Turso (tabla <prefijo>app_settings, clave 'appointments'), envía por correo (Resend) las que
+// empiezan en las próximas 24 h y aún no tienen reminderSentAt, y marca esa cita. Solo planes Pro/Clínica
+// (o licencias anteriores sin cuenta) con acceso vigente. Las horas de las citas son hora local de la clínica.
+const REMINDER_HOURS_BEFORE = 24;
+const REMINDER_MAX_PER_CLINIC = 40;      // tope por ejecución (límite de subrequests del plan gratis de Workers)
+const REMINDER_SEND_FROM_HOUR = 8;       // no se envía de noche (hora local de la clínica)
+const REMINDER_SEND_TO_HOUR = 21;
+const REMINDER_PLANS = ['pro', 'clinica'];
+
+function licensePrefix(licenseKey) {
+  return 'usr_' + String(licenseKey).trim().toUpperCase().replace(/[^A-Z0-9]/g, '_').toLowerCase() + '_';
+}
+
+function tzOffsetMs(utcMs, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    .formatToParts(new Date(utcMs)).map(x => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - utcMs;
+}
+
+// 'YYYY-MM-DDTHH:mm' en hora local de la clínica -> milisegundos UTC
+export function clinicLocalToMs(str, tz) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(str || ''));
+  if (!m) return NaN;
+  const guess = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  return guess - tzOffsetMs(guess - tzOffsetMs(guess, tz), tz);
+}
+
+const escHtml = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function sendReminderEmail(env, to, clinic, appt, tz) {
+  const ms = clinicLocalToMs(appt.start, tz);
+  const day = new Date(ms).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz });
+  const time = String(appt.start).slice(11, 16);
+  const first = escHtml(String(appt.clientName || '').split(' ')[0] || 'Hola');
+  const resp = await fetch((env.RESEND_API_BASE || 'https://api.resend.com') + '/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: env.MAIL_FROM || 'Skinara <onboarding@resend.dev>',
+      to: [to],
+      subject: `Recordatorio: tu cita en ${clinic}`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:460px;margin:auto;padding:24px;color:#2b2524"><h2 style="margin:0 0 12px">Hola ${first},</h2><p>Te recordamos tu cita en <b>${escHtml(clinic)}</b>:</p><p style="background:#faf7f4;border-radius:12px;padding:14px 16px;margin:14px 0"><b>${escHtml(appt.serviceName || 'Cita')}</b><br>${escHtml(day)} a las ${escHtml(time)}</p><p style="color:#7b706a;font-size:13px">Si no puedes asistir, avísale a ${escHtml(clinic)} con anticipación. ¡Te esperamos!</p></div>`
+    })
+  });
+  return resp.ok;
+}
+
+export async function runReminders(env, now = Date.now()) {
+  const stats = { clinics: 0, sent: 0, failed: 0, skipped: 0 };
+  if (!env.RESEND_API_KEY) return { ...stats, error: 'resend_not_configured' };
+  const tz = env.CLINIC_TZ || 'America/Mexico_City';
+  const tables = await tursoQuery(env, `SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE '%app_settings'`);
+
+  const accByPrefix = new Map();
+  try { for (const a of await tursoQuery(env, `SELECT * FROM accounts`)) accByPrefix.set(licensePrefix(a.license_key), a); } catch (e) { /* sin cuentas aún */ }
+
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(new Date(now)));
+  if (hour < REMINDER_SEND_FROM_HOUR || hour >= REMINDER_SEND_TO_HOUR) return { ...stats, skippedNight: true };
+
+  for (const t of tables) {
+    const tbl = t.name;
+    if (!/^[a-z0-9_]+$/.test(tbl)) continue;
+    const prefix = tbl.slice(0, -'app_settings'.length);
+    const rows = await tursoQuery(env, `SELECT key, value FROM ${tbl} WHERE key IN ('reminder_settings', 'appointments')`);
+    const val = k => { const r = rows.find(x => x.key === k); try { return r && r.value ? JSON.parse(r.value) : null; } catch (e) { return null; } };
+    const settings = val('reminder_settings');
+    if (!settings || !settings.enabled) continue;
+
+    const acc = accByPrefix.get(prefix);
+    if (acc) {
+      const access = computeAccess(acc, now);
+      if (!REMINDER_PLANS.includes(acc.plan) || access.readOnly || access.locked) { stats.skipped++; continue; }
+    }
+    const appts = val('appointments');
+    if (!Array.isArray(appts)) continue;
+    stats.clinics++;
+
+    const horizon = now + REMINDER_HOURS_BEFORE * 3600000;
+    const due = appts.filter(a => {
+      if (!a || a.reminderSentAt || !['pendiente', 'confirmada'].includes(a.status)) return false;
+      if (!a.email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(a.email)) return false;
+      const ms = clinicLocalToMs(a.start, tz);
+      return ms > now && ms <= horizon;
+    }).slice(0, REMINDER_MAX_PER_CLINIC);
+    if (!due.length) continue;
+
+    const clinic = String(settings.clinicName || 'tu clínica').slice(0, 80);
+    const sentIds = [];
+    for (const a of due) {
+      try { if (await sendReminderEmail(env, a.email, clinic, a, tz)) { sentIds.push(a.id); stats.sent++; } else stats.failed++; }
+      catch (e) { stats.failed++; }
+    }
+    if (sentIds.length) {
+      // Se vuelve a leer justo antes de escribir y solo se marca reminderSentAt: no se pisan ediciones recientes de la app.
+      const fresh = await tursoQuery(env, `SELECT value FROM ${tbl} WHERE key = 'appointments'`);
+      let list = []; try { list = JSON.parse(fresh[0].value); } catch (e) { list = appts; }
+      const stamp = new Date(now).toISOString();
+      const merged = list.map(a => sentIds.includes(a.id) ? { ...a, reminderSentAt: stamp } : a);
+      await tursoQuery(env, `UPDATE ${tbl} SET value = ?, updated_at = ? WHERE key = 'appointments'`, [JSON.stringify(merged), new Date().toISOString()]);
+    }
+  }
+  return stats;
 }
