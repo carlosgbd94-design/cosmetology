@@ -7,6 +7,7 @@ import { Patient, Anamnesis, Product, Consultation, ConsultationStep, Prescripti
 import { validateStateTransition } from './stateMachine';
 import { decryptData, sha256 } from './crypto';
 import { ClinicalReportPDF } from './ClinicalReportPDF';
+import { RoutinePDF } from './RoutinePDF';
 import { pdf } from '@react-pdf/renderer';
 import Fuse from 'fuse.js';
 import * as XLSX from 'xlsx';
@@ -2501,6 +2502,85 @@ export default function App() {
       if (prev) URL.revokeObjectURL(prev.url);
       return null;
     });
+  };
+
+  const DEFAULT_CLINIC_LOGO = 'https://raw.githubusercontent.com/carlosgbd94-design/Logos/refs/heads/main/logo_xarixuri_cosmetolog_a-removebg-preview.png';
+
+  // Logo propio: se guarda como PNG (dataURL) en este dispositivo y se usa en el PDF de la rutina.
+  const handleClinicLogoUpload = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onload = () => {
+        const maxH = 240;
+        const scale = Math.min(1, maxH / img.height);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+        try {
+          localStorage.setItem('dermatique_clinic_logo', canvas.toDataURL('image/png'));
+          showToastMsg('Logo guardado. Se usará en la rutina en PDF.', 'success');
+        } catch (e) {
+          showToastMsg('No se pudo guardar el logo (imagen demasiado grande).', 'error');
+        }
+      };
+      img.onerror = () => showToastMsg('No se pudo leer la imagen del logo.', 'error');
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const triggerRoutinePdf = async (mode: 'preview' | 'download' | 'whatsapp') => {
+    setIsPdfModalOpen(false);
+    if (prescriptionsList.length === 0) {
+      showToastMsg('Agrega productos al protocolo de apoyo para generar la rutina.', 'error');
+      return;
+    }
+    try {
+      const patientName = (patientForm.firstName || 'clienta').trim();
+      const logo = localStorage.getItem('dermatique_clinic_logo') || DEFAULT_CLINIC_LOGO;
+      const doc = (
+        <RoutinePDF
+          clinicName="Xarixuri Cosmetología"
+          logoUrl={logo}
+          patientName={patientName}
+          dateLabel={new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })}
+          prescriptions={prescriptionsList}
+          notes={patientForm.recommendations || ''}
+        />
+      );
+      const blob = await pdf(doc).toBlob();
+      const fileName = `Rutina_${patientName.replace(/\s+/g, '_')}.pdf`;
+      const url = URL.createObjectURL(blob);
+
+      if (mode === 'preview') {
+        setPdfPreview(prev => { if (prev) URL.revokeObjectURL(prev.url); return { url, title: `Rutina de ${patientName}`, fileName }; });
+        return;
+      }
+      if (mode === 'whatsapp') {
+        const file = new File([blob], fileName, { type: 'application/pdf' });
+        const nav = navigator as Navigator & { canShare?: (d: any) => boolean };
+        if (nav.canShare && nav.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: `Rutina de ${patientName}`, text: `Hola ${patientName}, aquí está tu rutina de cuidado.` });
+          return;
+        }
+        // Sin compartir de archivos (escritorio): se descarga y se abre WhatsApp con el mensaje listo para adjuntar.
+        const dl = document.createElement('a'); dl.href = url; dl.download = fileName; dl.click();
+        const digits = (patientForm.phone || '').replace(/\D/g, '');
+        const to = digits.length === 10 ? `52${digits}` : digits;
+        const text = encodeURIComponent(`Hola ${patientName}, te comparto tu rutina de cuidado (adjunto el PDF).`);
+        window.open(to.length >= 10 ? `https://wa.me/${to}?text=${text}` : `https://wa.me/?text=${text}`, '_blank', 'noopener');
+        showToastMsg('PDF descargado: adjúntalo en la conversación de WhatsApp.', 'success');
+        return;
+      }
+      const link = document.createElement('a'); link.href = url; link.download = fileName; link.click();
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return;
+      console.error(e);
+      showToastMsg('Error al generar la rutina en PDF.', 'error');
+    }
   };
 
   const triggerPdfDownload = async (type: 'ficha' | 'receta', customPatient?: Patient, customConsultation?: Consultation, preview = false) => {
@@ -7490,6 +7570,22 @@ export default function App() {
                   <span className="text-[10px] opacity-75 font-normal">Indicaciones de apoyo en casa, modo de uso.</span>
                 </div>
               </button>
+
+              <div className="rounded-2xl border border-amber-500/30 p-3 space-y-2" data-testid="routine-pdf-options">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Rutina visual para la clienta</span>
+                <div className="grid grid-cols-3 gap-2">
+                  <button type="button" onClick={() => triggerRoutinePdf('preview')} className="py-2 rounded-xl text-[11px] font-bold border border-amber-500/40 text-amber-600 dark:text-amber-400">Ver</button>
+                  <button type="button" onClick={() => triggerRoutinePdf('download')} className="py-2 rounded-xl text-[11px] font-bold border border-amber-500/40 text-amber-600 dark:text-amber-400">Descargar</button>
+                  <button type="button" onClick={() => triggerRoutinePdf('whatsapp')} className="py-2 rounded-xl text-[11px] font-bold text-white bg-emerald-600">WhatsApp</button>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-luxe-300">
+                  <label className="cursor-pointer underline">
+                    Subir logo propio
+                    <input type="file" accept="image/*" className="hidden" onChange={e => { handleClinicLogoUpload(e.target.files?.[0]); e.target.value = ''; }} />
+                  </label>
+                  <button type="button" onClick={() => { localStorage.removeItem('dermatique_clinic_logo'); showToastMsg('Se usará el logo por defecto.', 'success'); }} className="underline">Quitar logo</button>
+                </div>
+              </div>
             </div>
 
             <div className="flex justify-end pt-2 border-t border-slate-200/10">
