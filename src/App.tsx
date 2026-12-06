@@ -8,6 +8,9 @@ import { validateStateTransition } from './stateMachine';
 import { decryptData, sha256 } from './crypto';
 import { ClinicalReportPDF } from './ClinicalReportPDF';
 import { RoutinePDF } from './RoutinePDF';
+import { AgendaTab, useAgendaData, ClientRef } from './AgendaTab';
+import { FinanceTab, useFinanceData } from './FinanceTab';
+import { DashboardTab } from './DashboardTab';
 import { RoutineShareModal, IntakeLinkModal, buildRoutinePayload } from './ShareModals';
 import { pdf } from '@react-pdf/renderer';
 import Fuse from 'fuse.js';
@@ -551,7 +554,7 @@ export default function App() {
     }
   });
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const [activeTab, setActiveTab] = useState<'generator' | 'inventory' | 'records'>('generator');
+  const [activeTab, setActiveTab] = useState<'generator' | 'inventory' | 'records' | 'dashboard' | 'agenda' | 'finanzas'>('generator');
   const [syncStatus, setSyncStatus] = useState<'online' | 'local' | 'syncing'>('online');
 
   // Master Catalogs & Data lists
@@ -559,6 +562,13 @@ export default function App() {
   const [ingredients, setIngredients] = useState<{ name: string; action: string }[]>([]);
   const [records, setRecords] = useState<Consultation[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
+  // Agenda, reservas, pagos y tablero (módulos nuevos; ver agenda.ts / AgendaTab.tsx / FinanceTab.tsx)
+  const agendaData = useAgendaData();
+  const financeData = useFinanceData();
+  const agendaClients: ClientRef[] = useMemo(
+    () => patients.filter(p => !p.deletedAt).map(p => ({ id: p.id, name: `${p.firstNameEncrypted} ${p.lastNameEncrypted}`.trim(), phone: p.phoneEncrypted || '', dateOfBirth: p.dateOfBirth })),
+    [patients]
+  );
 
   // Toast State
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info'; visible: boolean }>({ message: '', type: 'success', visible: false });
@@ -4785,9 +4795,9 @@ export default function App() {
           </div>
 
           <div className="flex w-full md:w-auto bg-slate-100 dark:bg-white/5 border border-slate-200/30 dark:border-white/5 p-1 rounded-2xl">
-            {(['generator', 'inventory', 'records'] as const).map(tab => (
+            {(['dashboard', 'generator', 'agenda', 'finanzas', 'inventory', 'records'] as const).map(tab => (
               <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 md:flex-none px-5 py-2 rounded-xl text-xs font-semibold transition-all ${activeTab === tab ? 'bg-white text-slate-800 dark:bg-white/10 dark:text-white shadow-sm' : 'text-slate-500 dark:text-luxe-300'}`}>
-                {tab === 'generator' ? 'Generador de Fichas' : tab === 'inventory' ? 'Gestión de Catálogo' : 'Expedientes Clínicos'}
+                {tab === 'generator' ? 'Generador de Fichas' : tab === 'inventory' ? 'Gestión de Catálogo' : tab === 'dashboard' ? 'Tablero' : tab === 'agenda' ? 'Agenda' : tab === 'finanzas' ? 'Pagos' : 'Expedientes Clínicos'}
               </button>
             ))}
           </div>
@@ -4826,6 +4836,21 @@ export default function App() {
       <main className="max-w-7xl mx-auto px-6 mt-8">
         
         {/* TAB 1: GENERADOR CLINICO */}
+        {activeTab === 'dashboard' && (
+          <DashboardTab
+            clients={agendaClients}
+            appointments={agendaData.appointments}
+            services={agendaData.services}
+            payments={financeData.payments}
+            products={products}
+            newClientsThisMonth={patients.filter(p => !p.deletedAt && (p.createdAt || '').startsWith(new Date().toISOString().slice(0, 7))).length}
+            onGo={setActiveTab}
+          />
+        )}
+        {activeTab === 'agenda' && <AgendaTab clinic="Xarixuri Cosmetología" clients={agendaClients} data={agendaData} onChanged={() => {}} />}
+        {activeTab === 'finanzas' && (
+          <FinanceTab clinic="Xarixuri Cosmetología" clients={agendaClients} appointments={agendaData.appointments} services={agendaData.services} data={financeData} onNotify={showToastMsg} />
+        )}
         {activeTab === 'generator' && (
           <div className={`space-y-8 ${activeConsultationId ? 'pb-24' : ''}`}>
             <div className="liquid-glass rounded-[32px] p-8 md:p-10 relative overflow-hidden">
