@@ -11,8 +11,8 @@ const CLINIC_NAME = 'Xarixuri Cosmetología';
 
 const ALERT_COLORS: Record<string, string> = {
   danger: '#C53030',
-  warning: '#B7791F',
-  info: '#2C5282'
+  warning: '#A86B4E',
+  info: '#5B3A33'
 };
 
 // Paleta corporativa de Medicina Estética (Azul Slate Corporate)
@@ -30,7 +30,7 @@ const styles = StyleSheet.create({
     left: 40,
     right: 40,
     borderBottomWidth: 1,
-    borderBottomColor: '#1A365D',
+    borderBottomColor: '#2A1F22',
     paddingBottom: 5,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -39,12 +39,12 @@ const styles = StyleSheet.create({
   headerLogo: {
     fontSize: 10,
     fontWeight: 'bold',
-    color: '#1A365D',
+    color: '#2A1F22',
     letterSpacing: 0.5,
   },
   headerSub: {
     fontSize: 6.5,
-    color: '#718096',
+    color: '#7B706A',
     textAlign: 'right',
   },
   footer: {
@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     left: 40,
     right: 40,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#E7DED6',
     paddingTop: 5,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -65,12 +65,12 @@ const styles = StyleSheet.create({
   },
   footerPages: {
     fontSize: 7,
-    color: '#718096',
+    color: '#7B706A',
   },
   title: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#1A365D',
+    color: '#2A1F22',
     marginTop: 20,
     marginBottom: 12,
     textAlign: 'center',
@@ -80,15 +80,15 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7DED6',
     borderRadius: 3,
   },
   cardTitle: {
     fontSize: 8.5,
     fontWeight: 'bold',
-    color: '#1A365D',
+    color: '#2A1F22',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7DED6',
     paddingBottom: 2,
     marginBottom: 6,
     textTransform: 'uppercase',
@@ -103,43 +103,43 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 7,
-    color: '#718096',
+    color: '#7B706A',
     fontWeight: 'bold',
   },
   value: {
     fontSize: 8.5,
-    color: '#2D3748',
+    color: '#3A302F',
   },
   table: {
     width: '100%',
     marginTop: 5,
     borderWidth: 1,
-    borderColor: '#CBD5E0',
+    borderColor: '#D3CAC2',
   },
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: '#F7FAFC',
+    backgroundColor: '#FAF6F2',
     borderBottomWidth: 1,
-    borderBottomColor: '#CBD5E0',
+    borderBottomColor: '#D3CAC2',
     paddingVertical: 6,
     paddingHorizontal: 4,
   },
   tableRow: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E7DED6',
     paddingVertical: 8,
     paddingHorizontal: 4,
   },
   tableCellHeader: {
     fontSize: 7.5,
     fontWeight: 'bold',
-    color: '#1A365D',
+    color: '#2A1F22',
     paddingRight: 4,
   },
   tableCell: {
     fontSize: 7,
-    color: '#2D3748',
+    color: '#3A302F',
     lineHeight: 1.3,
     paddingRight: 4,
   },
@@ -161,13 +161,13 @@ const styles = StyleSheet.create({
   },
   signatureLine: {
     borderTopWidth: 1,
-    borderTopColor: '#2D3748',
+    borderTopColor: '#3A302F',
     width: 160,
     marginTop: 2,
   },
   signatureCaption: {
     fontSize: 6.5,
-    color: '#718096',
+    color: '#7B706A',
     marginTop: 3,
     textAlign: 'center',
   },
@@ -198,12 +198,12 @@ const styles = StyleSheet.create({
     marginRight: 6,
     marginBottom: 6,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E7DED6',
   },
   photoGroupLabel: {
     fontSize: 7,
     fontWeight: 'bold',
-    color: '#718096',
+    color: '#7B706A',
     marginBottom: 2,
     textTransform: 'uppercase',
   },
@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   },
   alertMessage: {
     fontSize: 6.5,
-    color: '#4A5568',
+    color: '#5B514C',
     lineHeight: 1.3,
   },
 });
@@ -376,9 +376,9 @@ export const ClinicalReportPDF: React.FC<PDFProps> = ({ patient, consultation, t
                 <Text style={styles.cardTitle}>Alertas de Seguridad de Activos</Text>
                 {safetyAlerts.map((alert, i) => (
                   <View key={i} style={styles.alertRow} wrap={false}>
-                    <View style={[styles.alertBar, { backgroundColor: ALERT_COLORS[alert.severity] || '#718096' }]} />
+                    <View style={[styles.alertBar, { backgroundColor: ALERT_COLORS[alert.severity] || '#7B706A' }]} />
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.alertTitle, { color: ALERT_COLORS[alert.severity] || '#2D3748' }]}>{alert.title}</Text>
+                      <Text style={[styles.alertTitle, { color: ALERT_COLORS[alert.severity] || '#3A302F' }]}>{alert.title}</Text>
                       <Text style={styles.alertMessage}>{alert.message}</Text>
                     </View>
                   </View>
@@ -469,7 +469,7 @@ export const ClinicalReportPDF: React.FC<PDFProps> = ({ patient, consultation, t
                           </View>
                           <View style={{ width: '40%', flexDirection: 'column' }}>
                             {pairs.map((pair, pIdx) => (
-                              <View key={pIdx} style={{ flexDirection: 'row', borderBottomWidth: pIdx < pairs.length - 1 ? 0.5 : 0, borderBottomColor: '#E2E8F0', paddingVertical: 2 }}>
+                              <View key={pIdx} style={{ flexDirection: 'row', borderBottomWidth: pIdx < pairs.length - 1 ? 0.5 : 0, borderBottomColor: '#E7DED6', paddingVertical: 2 }}>
                                 <View style={{ width: '50%', paddingRight: 4 }}>
                                   <Text style={styles.tableCell}>{pair.active}</Text>
                                 </View>
@@ -524,18 +524,18 @@ export const ClinicalReportPDF: React.FC<PDFProps> = ({ patient, consultation, t
                 }
 
                 return (
-                  <View key={pres.id} style={{ marginBottom: 6, paddingBottom: 4, borderBottomWidth: 0.5, borderBottomColor: '#E2E8F0' }} wrap={false}>
-                    <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#1A365D' }}>
+                  <View key={pres.id} style={{ marginBottom: 6, paddingBottom: 4, borderBottomWidth: 0.5, borderBottomColor: '#E7DED6' }} wrap={false}>
+                    <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#2A1F22' }}>
                       {`Paso ${stepIdx}: [${pres.stepName || 'Fase'}] ${prodName}`}
-                      <Text style={{ fontSize: 7, color: '#718096', fontWeight: 'normal' }}> ({brand})</Text>
+                      <Text style={{ fontSize: 7, color: '#7B706A', fontWeight: 'normal' }}> ({brand})</Text>
                     </Text>
                     {actives ? (
-                      <Text style={{ fontSize: 6.5, color: '#4A5568', marginTop: 1 }}>
+                      <Text style={{ fontSize: 6.5, color: '#5B514C', marginTop: 1 }}>
                         <Text style={{ fontWeight: 'bold' }}>Activos Clave: </Text>{actives}
                       </Text>
                     ) : null}
-                    <Text style={{ fontSize: 7, color: '#2D3748', marginTop: 1.5 }}>
-                      <Text style={{ fontWeight: 'bold', color: '#B7791F' }}>Instrucciones / Dosis: </Text>{pres.dosageInstructions} ({pres.applicationFrequency})
+                    <Text style={{ fontSize: 7, color: '#3A302F', marginTop: 1.5 }}>
+                      <Text style={{ fontWeight: 'bold', color: '#A86B4E' }}>Instrucciones / Dosis: </Text>{pres.dosageInstructions} ({pres.applicationFrequency})
                     </Text>
                   </View>
                 );
@@ -545,7 +545,7 @@ export const ClinicalReportPDF: React.FC<PDFProps> = ({ patient, consultation, t
                 <View>
                   {amList.length > 0 && (
                     <View style={{ marginBottom: 8 }}>
-                      <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#B7791F', marginBottom: 4, textTransform: 'uppercase' }}>
+                      <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#A86B4E', marginBottom: 4, textTransform: 'uppercase' }}>
                         ☀️ Rutina de Día (AM) - Secuencia de Capas
                       </Text>
                       {amList.map((p, i) => renderPresItem(p, i + 1))}
@@ -554,7 +554,7 @@ export const ClinicalReportPDF: React.FC<PDFProps> = ({ patient, consultation, t
 
                   {pmList.length > 0 && (
                     <View style={{ marginTop: 4, marginBottom: 8 }}>
-                      <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#2C5282', marginBottom: 4, textTransform: 'uppercase' }}>
+                      <Text style={{ fontSize: 8, fontWeight: 'bold', color: '#5B3A33', marginBottom: 4, textTransform: 'uppercase' }}>
                         🌙 Rutina de Noche (PM) - Secuencia de Capas
                       </Text>
                       {pmList.map((p, i) => renderPresItem(p, i + 1))}
@@ -575,7 +575,7 @@ export const ClinicalReportPDF: React.FC<PDFProps> = ({ patient, consultation, t
         {(consultation.signatureData || consultation.consentAccepted) && (
           <View style={styles.card} wrap={false}>
             <Text style={styles.cardTitle}>Consentimiento Informado</Text>
-            <Text style={{ fontSize: 7, color: '#4A5568', marginBottom: 6 }}>
+            <Text style={{ fontSize: 7, color: '#5B514C', marginBottom: 6 }}>
               {consultation.signatureData
                 ? 'El paciente firmó digitalmente en el dispositivo del especialista, confirmando haber recibido la información sobre el tratamiento y otorgando su consentimiento para realizarlo.'
                 : 'El paciente otorgó su consentimiento (verbal o en papel) para el tratamiento, confirmado por el especialista responsable.'}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
 import { db, executeQuery, executeBatch, seedTables, saveConsultationTransaction, saveProduct, saveProducts, localDataBelongsToActiveLicense, saveAnamnesis, findPatientWithEmailHash, newId, setPatientDeleted, setConsultationDeleted, recordTombstone, syncTombstones, DuplicateSkuError, generateUniqueSku, generateUniqueProductId, savePatient, assignMissingFolios, folioForNewPatient, restoreLegacyIndexedDBData, getTableName, MASTER_LICENSE_KEY, fetchCustomProductTypes, saveCustomProductType, syncProductsWithRemote } from './db';
 import { syncClinicalWithRemote } from './clinicalSync';
@@ -1021,6 +1021,7 @@ export default function App() {
   }, [ingredients]);
 
   const [catalogSearch, setCatalogSearch] = useState('');
+  const deferredCatalogSearch = useDeferredValue(catalogSearch); // el tecleo no espera al filtrado de ~300 filas
   const [catalogBrandFilter, setCatalogBrandFilter] = useState('');
   const [catalogCategoryFilter, setCatalogCategoryFilter] = useState('');
 
@@ -1056,7 +1057,7 @@ export default function App() {
   // MEMOIZED HIGH-PERFORMANCE DATA SELECTORS
   // ----------------------------------------------------
   const memoizedFilteredProducts = useMemo(() => {
-    const searchLower = catalogSearch.toLowerCase().trim();
+    const searchLower = deferredCatalogSearch.toLowerCase().trim();
     if (!searchLower && !catalogBrandFilter && !catalogCategoryFilter) return products;
 
     return products.filter(p => {
@@ -1074,7 +1075,7 @@ export default function App() {
         (p.sku && p.sku.toLowerCase().includes(searchLower))
       );
     });
-  }, [products, catalogSearch, catalogBrandFilter, catalogCategoryFilter]);
+  }, [products, deferredCatalogSearch, catalogBrandFilter, catalogCategoryFilter]);
 
   const memoizedGroupedRecords = useMemo(() => {
     return records.filter(r => !r.deletedAt).reduce((acc, curr) => {
@@ -5316,7 +5317,7 @@ export default function App() {
                                 onMouseLeave={() => setHoveredZone(prev => (prev === key ? null : prev))}
                                 className="cursor-pointer transition-colors"
                                 fill={isActive ? 'rgba(212,175,55,0.16)' : isHovered ? 'rgba(212,175,55,0.08)' : 'rgba(212,175,55,0.01)'}
-                                stroke={isActive ? '#D4AF37' : isHovered ? 'rgba(212,175,55,0.85)' : 'rgba(212,175,55,0.35)'}
+                                stroke={isActive ? '#C48B6A' : isHovered ? 'rgba(212,175,55,0.85)' : 'rgba(212,175,55,0.35)'}
                                 strokeWidth={isActive ? 6.5 : 3.2}
                               >
                                 <title>{zone.label}</title>

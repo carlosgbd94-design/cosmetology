@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 export interface PillItem { id: string; label: React.ReactNode; title?: string; testid?: string; }
 
@@ -14,6 +14,10 @@ export function GlassPillTabs({ items, value, onChange, variant = 'inline', clas
   const ref = useRef<HTMLDivElement>(null);
   const [ind, setInd] = useState<{ x: number; w: number } | null>(null);
   const [ready, setReady] = useState(false);
+  // Valor optimista: el indicador arranca en el mismo frame del toque; el cambio de contenido (pesado) se
+  // renderiza como transición interrumpible para no congelar la animación.
+  const [local, setLocal] = useState(value);
+  React.useEffect(() => setLocal(value), [value]);
 
   const measure = useCallback((center: boolean) => {
     const box = ref.current; if (!box) return;
@@ -24,7 +28,7 @@ export function GlassPillTabs({ items, value, onChange, variant = 'inline', clas
     }
   }, []);
 
-  useLayoutEffect(() => { measure(true); }, [value, items.length, measure]);
+  useLayoutEffect(() => { measure(true); }, [local, items.length, measure]);
   useLayoutEffect(() => {
     const box = ref.current; if (!box) return;
     const ro = new ResizeObserver(() => measure(false));
@@ -37,8 +41,8 @@ export function GlassPillTabs({ items, value, onChange, variant = 'inline', clas
     <div ref={ref} role="tablist" aria-label={ariaLabel} className={`pill-tabs pill-${variant} ${className}`}>
       {ind && <span aria-hidden className={`pill-ind ${ready ? 'pill-ind-anim' : ''}`} style={{ transform: `translate3d(${ind.x}px,0,0)`, width: ind.w }} />}
       {items.map(it => (
-        <button key={it.id} type="button" role="tab" aria-selected={value === it.id} title={it.title}
-          data-testid={it.testid} data-active={value === it.id} onClick={() => onChange(it.id)} className="pill-btn">
+        <button key={it.id} type="button" role="tab" aria-selected={local === it.id} title={it.title}
+          data-testid={it.testid} data-active={local === it.id} onClick={() => { setLocal(it.id); startTransition(() => onChange(it.id)); }} className="pill-btn">
           {it.label}
         </button>
       ))}
