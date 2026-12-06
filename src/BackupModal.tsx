@@ -74,8 +74,8 @@ export function BackupModal({ isOpen, onClose, onRestoreComplete }: BackupModalP
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white dark:bg-luxe-900 border border-slate-200 dark:border-white/10 w-full max-w-lg rounded-3xl shadow-2xl p-6 space-y-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-sm animate-fade-in">
+      <div className="glass-panel w-full max-w-lg rounded-3xl p-6 space-y-5">
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-4">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">

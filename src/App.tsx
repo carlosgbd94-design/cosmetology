@@ -4791,7 +4791,7 @@ export default function App() {
   }
 
   return (
-    <div className={`min-h-screen bg-[#FAF9F6] dark:bg-[#0A0A0D] text-slate-700 dark:text-luxe-100 pb-16 antialiased ${isTouchDevice ? 'touch-device' : ''}`}>
+    <div className={`min-h-screen text-slate-700 dark:text-luxe-100 pb-16 antialiased ${isTouchDevice ? 'touch-device' : ''}`}>
       {/* Sync / Toast Notifications */}
       {toast.visible && (
         <div className={`fixed top-5 right-5 z-50 flex items-start gap-3 px-5 py-3.5 rounded-2xl shadow-2xl max-w-md border-l-4 ${
@@ -4811,7 +4811,7 @@ export default function App() {
       )}
 
       {/* Navigation Header */}
-      <nav className="w-full border-b border-slate-200/50 dark:border-white/5 bg-white dark:bg-luxe-900 sticky top-0 z-40 shadow-[0_12px_28px_-22px_rgba(18,18,21,0.45)]">
+      <nav className="w-full glass-bar sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 py-3 sm:px-6 flex flex-wrap gap-x-4 gap-y-3 items-center justify-between">
           <div className="flex items-center justify-between w-full md:w-auto gap-3 order-1">
             <div className="flex items-center gap-3">
@@ -6184,7 +6184,7 @@ export default function App() {
 
               {showSaveRoutineModal && createPortal(
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" data-testid="save-routine-modal" onClick={() => setShowSaveRoutineModal(false)}>
-                  <div className="w-full max-w-md rounded-3xl bg-white dark:bg-luxe-900 p-6 shadow-2xl space-y-4" onClick={e => e.stopPropagation()}>
+                  <div className="w-full max-w-md rounded-3xl glass-panel p-6 space-y-4" onClick={e => e.stopPropagation()}>
                     <h3 className="font-outfit text-lg font-bold text-slate-800 dark:text-white">Guardar como plantilla de rutina</h3>
                     <div className="flex flex-col gap-1.5">
                       <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Nombre *</label>
@@ -7759,8 +7759,8 @@ export default function App() {
 
       {/* Support Report Modal */}
       {isReportModalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div onPaste={handlePasteImage} className="w-full max-w-lg bg-white dark:bg-luxe-900 rounded-3xl shadow-2xl overflow-hidden border border-slate-100 dark:border-luxe-800 animate-slide-up">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/35 backdrop-blur-sm animate-fade-in">
+          <div onPaste={handlePasteImage} className="w-full max-w-lg glass-panel rounded-3xl overflow-hidden border border-slate-100 dark:border-luxe-800 animate-slide-up">
             <div className="p-5 border-b border-slate-100 dark:border-luxe-800 flex items-center justify-between bg-gradient-to-r from-slate-50 to-white dark:from-luxe-900 dark:to-luxe-800">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-luxe-100 dark:bg-luxe-800 flex items-center justify-center text-luxe-500">

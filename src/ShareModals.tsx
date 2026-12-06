@@ -11,8 +11,8 @@ import { RoutinePayload, RoutineStepPublic, IntakeAnswers } from './PublicPages'
 
 const Overlay = ({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) =>
   createPortal(
-    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
-      <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-luxe-900 p-6 shadow-2xl space-y-4" onClick={e => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/35 backdrop-blur-sm p-4" onClick={onClose}>
+      <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl glass-panel p-6 space-y-4" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h3 className="font-outfit text-lg font-bold text-slate-800 dark:text-white">{title}</h3>
           <button type="button" onClick={onClose} className="p-1 text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>

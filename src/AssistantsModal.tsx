@@ -26,8 +26,8 @@ export function AssistantsModal({ onClose, onEnter }: { onClose: () => void; onE
   const toggle = (m: AppModule) => setDraft(d => ({ ...d, modules: d.modules.includes(m) ? d.modules.filter(x => x !== m) : [...d.modules, m] }));
 
   return createPortal(
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
-      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-luxe-900 p-6 shadow-2xl space-y-4" onClick={e => e.stopPropagation()} data-testid="assistants-modal">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/35 backdrop-blur-sm p-4" onClick={onClose}>
+      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl glass-panel p-6 space-y-4" onClick={e => e.stopPropagation()} data-testid="assistants-modal">
         <div className="flex items-center justify-between"><h3 className="font-outfit text-lg font-bold text-slate-800 dark:text-white">Asistentes y permisos</h3><button type="button" onClick={onClose}><X className="w-5 h-5 text-slate-400" /></button></div>
         <p className="text-[11px] text-slate-500 dark:text-luxe-300">Restringe lo que se ve en este dispositivo cuando una asistente lo usa. Es un control de pantalla (evita errores y accesos casuales); para separar datos de verdad usa otra licencia.</p>
 
