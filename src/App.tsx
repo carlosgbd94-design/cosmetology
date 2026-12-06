@@ -13,7 +13,7 @@ import Papa from 'papaparse';
 import { 
   Activity, Award, Beaker, CheckCircle, ChevronDown, Clipboard, Clock, CloudDownload, 
   Database, FileText, FileUp, FolderHeart, Info, Layers, Lock, Moon, Plus, Printer, 
-  Save, Search, Sparkles, Sun, Trash2, User, UserCheck, Wand2, Bug, MessageSquare, X, Send, Edit, Pencil, Eye, AlertTriangle, Check, ShieldAlert, ShieldCheck, Calendar, Droplets, Key, CreditCard, Maximize2
+  Save, Search, Sparkles, Sun, Trash2, User, UserCheck, Wand2, Bug, MessageSquare, X, Send, Edit, Pencil, Eye, AlertTriangle, Check, ShieldAlert, ShieldCheck, Calendar, Droplets, Key, CreditCard, Maximize2, GripVertical
 } from 'lucide-react';
 import { sendManualReport } from './errorHandler';
 import { LAYERING_CATEGORIES, getLayerOrder, analyzePrescriptionSafety, generateSuggestedHomeRoutine, parseStringList, getDefaultDosageInstructions, getDefaultApplicationFrequency } from './cosmetologyLogic';
@@ -4156,8 +4156,82 @@ export default function App() {
     commitEditableSteps(next);
   };
 
+  // ---- Constructor visual: arrastrar y soltar productos del catálogo ----
+  const [dnd, setDnd] = useState<{ kind: 'product' | 'step'; value: string | number } | null>(null);
+  const [dropTarget, setDropTarget] = useState<number | null>(null); // índice de fase, -1 = zona "nueva fase"
+  const [armedProductId, setArmedProductId] = useState<string | null>(null); // alternativa táctil: tocar y colocar
+  const [paletteQuery, setPaletteQuery] = useState('');
+
+  // Reasigna los productos elegidos por fase cuando cambia el orden o se elimina una fase.
+  // order[nuevoIndice] = indiceAnterior (o null si es una fase nueva).
+  const remapRoutineSelections = (order: (number | null)[], oldLen: number) => {
+    const base = `${selectedRoutineTx}_${selectedRoutineTime}_`;
+    setRoutineStepSelections(prev => {
+      const next = { ...prev };
+      for (let i = 0; i < Math.max(oldLen, order.length); i++) delete next[base + i];
+      order.forEach((o, i) => { if (o !== null && prev[base + o]) next[base + i] = prev[base + o]; });
+      try { localStorage.setItem('dermatique_routine_selections', JSON.stringify(next)); } catch(e) {}
+      return next;
+    });
+    markSettingChanged('routine_selections');
+  };
+
   const handleRemoveStepFromCurrentRoutine = (index: number) => {
+    const order = editableRoutineSteps.map((_, i) => i).filter(i => i !== index);
+    remapRoutineSelections(order, editableRoutineSteps.length);
     commitEditableSteps(editableRoutineSteps.filter((_, i) => i !== index));
+  };
+
+  const handleMoveRoutineStep = (from: number, to: number) => {
+    if (from === to || from < 0 || to < 0 || from >= editableRoutineSteps.length || to >= editableRoutineSteps.length) return;
+    const arr = [...editableRoutineSteps];
+    const idxs = arr.map((_, i) => i);
+    const [st] = arr.splice(from, 1); arr.splice(to, 0, st);
+    const [o] = idxs.splice(from, 1); idxs.splice(to, 0, o);
+    remapRoutineSelections(idxs, arr.length);
+    commitEditableSteps(arr);
+  };
+
+  const handleDropProductOnStep = (idx: number, productId: string) => {
+    const prod = products.find(p => p.id === productId);
+    if (!prod) return;
+    selectRoutineStepProduct(`${selectedRoutineTx}_${selectedRoutineTime}_${idx}`, productId);
+    showToastMsg(`"${prod.name}" asignado a la fase ${editableRoutineSteps[idx]?.stepName || idx + 1}.`, 'success');
+  };
+
+  const handleAddStepFromProduct = (productId: string) => {
+    const prod = products.find(p => p.id === productId);
+    if (!prod) return;
+    let actives = '';
+    try { const a = JSON.parse(prod.activeIngredients || '[]'); actives = Array.isArray(a) ? a.join(', ') : String(prod.activeIngredients || ''); } catch(e) { actives = prod.activeIngredients || ''; }
+    const newIdx = editableRoutineSteps.length;
+    commitEditableSteps([
+      ...editableRoutineSteps,
+      {
+        stepName: prod.productType || 'Nueva Fase',
+        keywords: [prod.name.toLowerCase()],
+        defaultProductName: prod.name,
+        defaultBrand: prod.brandLine,
+        defaultActiveIngredients: actives || 'Por definir',
+        defaultActions: '',
+        dosageInstructions: 'Aplicar suavemente sobre el rostro.',
+        applicationFrequency: selectedRoutineTime === 'Dia' ? 'Diario por la mañana' : 'Diario por la noche'
+      }
+    ]);
+    selectRoutineStepProduct(`${selectedRoutineTx}_${selectedRoutineTime}_${newIdx}`, productId);
+    showToastMsg(`Fase nueva creada con "${prod.name}".`, 'success');
+  };
+
+  const handleRoutineDrop = (targetIdx: number) => {
+    const cur = dnd;
+    setDnd(null); setDropTarget(null);
+    if (!cur) return;
+    if (cur.kind === 'product') {
+      if (targetIdx === -1) handleAddStepFromProduct(String(cur.value));
+      else handleDropProductOnStep(targetIdx, String(cur.value));
+    } else if (cur.kind === 'step' && targetIdx >= 0) {
+      handleMoveRoutineStep(Number(cur.value), targetIdx);
+    }
   };
 
   const applySelectedRoutineToPatient = () => {
@@ -6038,6 +6112,52 @@ export default function App() {
                     </button>
                   </div>
 
+                  {/* Paleta de productos arrastrables */}
+                  <div className="sticky top-20 z-20 rounded-2xl border border-amber-500/30 bg-amber-50/95 dark:bg-luxe-900/95 backdrop-blur-md shadow-md p-3 space-y-2" data-testid="routine-palette">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                        Catálogo · arrastra un producto a una fase (o tócalo y luego toca la fase)
+                      </p>
+                      <input
+                        type="text"
+                        value={paletteQuery}
+                        onChange={e => setPaletteQuery(e.target.value)}
+                        placeholder="Buscar producto, marca o tipo..."
+                        className="smart-input text-xs py-1 px-2.5 md:w-64"
+                      />
+                    </div>
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {products
+                        .filter(p => {
+                          const q = paletteQuery.trim().toLowerCase();
+                          return !q || p.name.toLowerCase().includes(q) || p.brandLine.toLowerCase().includes(q) || (p.productType || '').toLowerCase().includes(q);
+                        })
+                        .slice(0, 80)
+                        .map(p => (
+                          <div
+                            key={p.id}
+                            draggable
+                            data-product-id={p.id}
+                            onDragStart={e => { setDnd({ kind: 'product', value: p.id }); e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', p.id); }}
+                            onDragEnd={() => { setDnd(null); setDropTarget(null); }}
+                            onClick={() => setArmedProductId(prev => prev === p.id ? null : p.id)}
+                            className={`shrink-0 w-40 cursor-grab active:cursor-grabbing select-none rounded-xl border p-2 text-left transition-all bg-white dark:bg-white/5 ${armedProductId === p.id ? 'border-amber-500 ring-2 ring-amber-500/40' : 'border-slate-200/60 dark:border-white/10 hover:border-amber-500/50'}`}
+                            title="Arrastra a una fase de la rutina"
+                          >
+                            <span className="block text-[8px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 truncate">{p.productType || 'Producto'}</span>
+                            <span className="block text-[11px] font-bold text-slate-800 dark:text-white truncate">{p.name}</span>
+                            <span className="block text-[9px] text-slate-400 truncate">{p.brandLine}</span>
+                          </div>
+                        ))}
+                      {products.length === 0 && <p className="text-xs text-slate-400 italic">El catálogo está vacío.</p>}
+                    </div>
+                    {armedProductId && (
+                      <p className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                        Producto seleccionado: toca una fase (o la zona "nueva fase") para colocarlo.
+                      </p>
+                    )}
+                  </div>
+
                   <div className="space-y-4 divide-y divide-slate-200/10">
                     {(() => {
                       const steps = (editableRoutineSteps.length > 0 || routineOverrides[routineOverrideKey]) 
@@ -6069,10 +6189,36 @@ export default function App() {
                         const isEditingThisStep = editingRoutineStepIdx === idx;
 
                         return (
-                          <div key={idx} className="pt-4 first:pt-0 grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                          <div
+                            key={idx}
+                            data-step-idx={idx}
+                            onDragEnter={e => { if (!dnd) return; e.preventDefault(); setDropTarget(idx); }}
+                            onDragOver={e => { if (!dnd) return; e.preventDefault(); e.dataTransfer.dropEffect = dnd.kind === 'product' ? 'copy' : 'move'; if (dropTarget !== idx) setDropTarget(idx); }}
+                            onDrop={e => { e.preventDefault(); handleRoutineDrop(idx); }}
+                            onClick={e => {
+                              if (!armedProductId) return;
+                              if ((e.target as HTMLElement).closest('input,button,select,textarea')) return;
+                              handleDropProductOnStep(idx, armedProductId); setArmedProductId(null);
+                            }}
+                            className={`pt-4 first:pt-0 grid grid-cols-1 md:grid-cols-12 gap-4 items-start rounded-xl transition-all ${dnd && dropTarget === idx ? 'ring-2 ring-amber-500 bg-amber-500/10 px-2' : ''} ${armedProductId ? 'cursor-pointer hover:bg-amber-500/5' : ''}`}
+                          >
                             {/* Columna 1: Nombre de Fase / Sección (Editable) */}
                             <div className="md:col-span-4 space-y-2">
                               <div className="flex items-center gap-2">
+                                <span
+                                  draggable
+                                  data-grip={idx}
+                                  onDragStart={e => {
+                                    setDnd({ kind: 'step', value: idx });
+                                    e.dataTransfer.effectAllowed = 'copyMove';
+                                    e.dataTransfer.setData('text/plain', String(idx));
+                                  }}
+                                  onDragEnd={() => { setDnd(null); setDropTarget(null); }}
+                                  className="cursor-grab active:cursor-grabbing text-slate-400 hover:text-amber-500 shrink-0"
+                                  title="Arrastra para reordenar la fase"
+                                >
+                                  <GripVertical className="w-4 h-4" />
+                                </span>
                                 {isEditingThisStep ? (
                                   <div className="flex items-center gap-1.5 w-full">
                                     <input
@@ -6172,6 +6318,17 @@ export default function App() {
                         );
                       });
                     })()}
+                  </div>
+
+                  <div
+                    data-testid="routine-newstep-zone"
+                    onDragEnter={e => { if (dnd?.kind === 'product') { e.preventDefault(); setDropTarget(-1); } }}
+                    onDragOver={e => { if (dnd?.kind !== 'product') return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (dropTarget !== -1) setDropTarget(-1); }}
+                    onDrop={e => { e.preventDefault(); handleRoutineDrop(-1); }}
+                    onClick={() => { if (armedProductId) { handleAddStepFromProduct(armedProductId); setArmedProductId(null); } }}
+                    className={`rounded-xl border-2 border-dashed py-3 text-center text-[11px] font-semibold transition-all ${dnd?.kind === 'product' && dropTarget === -1 ? 'border-amber-500 bg-amber-500/10 text-amber-600' : 'border-slate-300/40 text-slate-400'}`}
+                  >
+                    Suelta aquí un producto para crear una fase nueva
                   </div>
 
                   <div className="pt-4 flex justify-end">
