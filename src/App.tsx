@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { db, executeQuery, executeBatch, seedTables, saveConsultationTransaction, saveProduct, saveProducts, localDataBelongsToActiveLicense, saveAnamnesis, findPatientWithEmailHash, newId, setPatientDeleted, setConsultationDeleted, recordTombstone, syncTombstones, DuplicateSkuError, generateUniqueSku, generateUniqueProductId, savePatient, assignMissingFolios, folioForNewPatient, restoreLegacyIndexedDBData, getTableName, MASTER_LICENSE_KEY, fetchCustomProductTypes, saveCustomProductType, syncProductsWithRemote } from './db';
 import { syncClinicalWithRemote } from './clinicalSync';
 import { markSettingChanged, syncSettings, onSettingsApplied, overrideSettingKey } from './syncedSettings';
@@ -738,6 +739,8 @@ export default function App() {
 
   interface CustomRoutine {
     name: string;
+    skinType?: string; // Plantilla: tipo de piel al que va dirigida
+    goal?: string;     // Plantilla: objetivo (p. ej., Antiedad, Acné, Hidratación)
     prescriptions: {
       productId?: string;
       timeOfDay: 'Dia' | 'Noche' | 'Dia y Noche';
@@ -762,6 +765,11 @@ export default function App() {
   });
   const [showSaveRoutineModal, setShowSaveRoutineModal] = useState(false);
   const [newRoutineName, setNewRoutineName] = useState('');
+  const [newRoutineSkinType, setNewRoutineSkinType] = useState('');
+  const [newRoutineGoal, setNewRoutineGoal] = useState('');
+  const [libQuery, setLibQuery] = useState('');
+  const [libSkinFilter, setLibSkinFilter] = useState('');
+  const [libGoalFilter, setLibGoalFilter] = useState('');
   const [selectedCustomRoutine, setSelectedCustomRoutine] = useState<CustomRoutine | null>(null);
   const [editableRoutineSteps, setEditableRoutineSteps] = useState<RoutineStepTemplate[]>([]);
   const [editingRoutineStepIdx, setEditingRoutineStepIdx] = useState<number | null>(null);
@@ -4308,6 +4316,8 @@ export default function App() {
       return;
     }
     setNewRoutineName('');
+    setNewRoutineSkinType(patientForm.skinBiotype || '');
+    setNewRoutineGoal('');
     setShowSaveRoutineModal(true);
   };
 
@@ -4325,6 +4335,8 @@ export default function App() {
 
     const newRoutine: CustomRoutine = {
       name: trimmedName,
+      skinType: newRoutineSkinType.trim() || undefined,
+      goal: newRoutineGoal.trim() || undefined,
       prescriptions: prescriptionsList.map(p => ({
         productId: p.productId,
         timeOfDay: p.timeOfDay,
@@ -6011,12 +6023,62 @@ export default function App() {
                 </div>
               </div>
 
+              {showSaveRoutineModal && createPortal(
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" data-testid="save-routine-modal" onClick={() => setShowSaveRoutineModal(false)}>
+                  <div className="w-full max-w-md rounded-3xl bg-white dark:bg-luxe-900 p-6 shadow-2xl space-y-4" onClick={e => e.stopPropagation()}>
+                    <h3 className="font-outfit text-lg font-bold text-slate-800 dark:text-white">Guardar como plantilla de rutina</h3>
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Nombre *</label>
+                      <input autoFocus type="text" value={newRoutineName} onChange={e => setNewRoutineName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') handleConfirmSaveRoutine(); }} placeholder="Ej. Antiedad piel mixta" className="smart-input w-full" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="flex flex-col gap-1.5">
+                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Tipo de piel</label>
+                        <input list="routine-skin-types" type="text" value={newRoutineSkinType} onChange={e => setNewRoutineSkinType(e.target.value)} placeholder="Piel Mixta..." className="smart-input w-full" />
+                        <datalist id="routine-skin-types">
+                          {['Piel Mixta', 'Piel Alípica', 'Piel Grasa', 'Piel Eudermica', 'Piel Sensible'].map(v => <option key={v} value={v} />)}
+                        </datalist>
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Objetivo</label>
+                        <input list="routine-goals" type="text" value={newRoutineGoal} onChange={e => setNewRoutineGoal(e.target.value)} placeholder="Antiedad..." className="smart-input w-full" />
+                        <datalist id="routine-goals">
+                          {['Hidratación', 'Antiedad', 'Acné', 'Despigmentante', 'Calmante', 'Luminosidad', 'Control de grasa'].map(v => <option key={v} value={v} />)}
+                        </datalist>
+                      </div>
+                    </div>
+                    <div className="flex justify-end gap-2 pt-2">
+                      <button type="button" onClick={() => setShowSaveRoutineModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 border border-slate-300/40">Cancelar</button>
+                      <button type="button" onClick={handleConfirmSaveRoutine} className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-amber-500 to-amber-600">Guardar plantilla</button>
+                    </div>
+                  </div>
+                </div>,
+                document.body
+              )}
+
               {/* Rutinas Guardadas Personalizadas */}
               {customRoutines.length > 0 && (
                 <div className="flex flex-col gap-2 border-t border-slate-200/20 pt-4">
                   <span className="text-[10px] font-bold text-slate-400 dark:text-luxe-400 uppercase tracking-wider">Mis Rutinas Predeterminadas</span>
+                  <div className="flex flex-col md:flex-row gap-2" data-testid="routine-library-filters">
+                    <input type="text" value={libQuery} onChange={e => setLibQuery(e.target.value)} placeholder="Buscar plantilla..." className="smart-input text-xs py-1 px-2.5 md:w-56" />
+                    <select value={libSkinFilter} onChange={e => setLibSkinFilter(e.target.value)} className="smart-input text-xs py-1 px-2.5">
+                      <option value="">Todos los tipos de piel</option>
+                      {[...new Set(customRoutines.map(r => r.skinType).filter(Boolean) as string[])].map(v => <option key={v} value={v}>{v}</option>)}
+                    </select>
+                    <select value={libGoalFilter} onChange={e => setLibGoalFilter(e.target.value)} className="smart-input text-xs py-1 px-2.5">
+                      <option value="">Todos los objetivos</option>
+                      {[...new Set(customRoutines.map(r => r.goal).filter(Boolean) as string[])].map(v => <option key={v} value={v}>{v}</option>)}
+                    </select>
+                  </div>
                   <div className="flex flex-wrap gap-2">
-                    {customRoutines.map(r => {
+                    {customRoutines.filter(r => {
+                      const q = libQuery.trim().toLowerCase();
+                      if (q && !`${r.name} ${r.skinType || ''} ${r.goal || ''}`.toLowerCase().includes(q)) return false;
+                      if (libSkinFilter && (r.skinType || '') !== libSkinFilter) return false;
+                      if (libGoalFilter && (r.goal || '') !== libGoalFilter) return false;
+                      return true;
+                    }).map(r => {
                       const isSelected = selectedCustomRoutine?.name === r.name;
                       return (
                         <div
@@ -6038,6 +6100,9 @@ export default function App() {
                             }`}
                           >
                             ⭐ {r.name}
+                            {(r.skinType || r.goal) && (
+                              <span className="block text-[9px] font-medium text-slate-400 mt-0.5">{[r.skinType, r.goal].filter(Boolean).join(' · ')}</span>
+                            )}
                           </button>
                           <button
                             type="button"
