@@ -6973,7 +6973,7 @@ export default function App() {
               </div>
 
               <div className="border border-slate-200/50 dark:border-white/5 rounded-2xl bg-white/20 dark:bg-luxe-950/20 max-h-[500px] overflow-y-auto overflow-x-auto relative">
-                <table className="w-full text-left border-collapse text-xs">
+                <table className="w-full min-w-[1080px] text-left border-collapse text-xs">
                   <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-luxe-900 border-b border-slate-200/50 dark:border-white/5 shadow-sm">
                     <tr>
                       <th className="py-3.5 px-4 font-bold">Foto</th>
@@ -7012,7 +7012,7 @@ export default function App() {
                             <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500 dark:text-luxe-400">{p.sku}</td>
                             <td className="py-3.5 px-4 font-bold">{p.name}</td>
                             <td className="py-3.5 px-4">
-                              <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">
+                              <span className="whitespace-nowrap px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">
                                 {displayType}
                               </span>
                             </td>
@@ -7033,7 +7033,7 @@ export default function App() {
                             </td>
                             <td className="py-3.5 px-4 truncate max-w-[150px]">{parsedActives}</td>
                             <td className="py-3.5 px-4">
-                              <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                              <span className={`whitespace-nowrap px-2 py-0.5 rounded-full text-[9px] font-bold ${
                                 p.isProfessionalUse === 2 || p.isProfessionalUse === '2' ? 'bg-blue-100 text-blue-700' :
                                 (p.isProfessionalUse === 1 || p.isProfessionalUse === true || p.isProfessionalUse === '1' ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700')
                               }`}>

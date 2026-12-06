@@ -53,7 +53,7 @@ export function DashboardTab({ clients, appointments, services, payments, produc
         <div className="space-y-4">
           {!hideMoney && <div className="liquid-glass rounded-3xl p-5" data-testid="trend">
             <p className="mb-3 font-outfit text-sm font-bold text-slate-800 dark:text-white">Tendencia de ingresos</p>
-            <div className="flex h-28 items-end gap-2">{trend.map(t => <div key={t.label} className="flex flex-1 flex-col items-center gap-1"><div className="w-full rounded-t-lg bg-gradient-to-t from-amber-500 to-amber-300" style={{ height: `${Math.max(4, (t.total / max) * 100)}%` }} title={money(t.total)} /><span className="text-[10px] uppercase text-slate-400">{t.label}</span></div>)}</div>
+            <div className="flex h-28 items-end gap-2">{trend.map(t => <div key={t.label} className="flex h-full flex-1 flex-col items-center gap-1"><div className="flex w-full flex-1 items-end"><div className="w-full rounded-t-lg bg-gradient-to-t from-amber-500 to-amber-300" style={{ height: `${Math.max(4, (t.total / max) * 100)}%` }} title={money(t.total)} /></div><span className="text-[10px] uppercase text-slate-400">{t.label}</span></div>)}</div>
           </div>}
           <RoutineAdherenceCard clients={clients} />
           <div className="liquid-glass rounded-3xl p-5 space-y-2" data-testid="todo-list">
