@@ -14,8 +14,11 @@ export interface ClientRef { id: string; name: string; phone: string; email?: st
 
 const DAY_NAMES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const STATUS_STYLE: Record<ApptStatus, string> = {
-  pendiente: 'bg-amber-100 text-amber-700', confirmada: 'bg-emerald-100 text-emerald-700', completada: 'bg-slate-200 text-slate-600',
-  cancelada: 'bg-red-100 text-red-600', no_asistio: 'bg-rose-100 text-rose-600'
+  pendiente: 'border-l-[3px] border-amber-500 bg-amber-500/10 text-amber-900 dark:text-amber-200',
+  confirmada: 'border-l-[3px] border-emerald-500 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200',
+  completada: 'border-l-[3px] border-slate-400 bg-slate-500/10 text-slate-600 dark:text-slate-300',
+  cancelada: 'border-l-[3px] border-red-500 bg-red-500/10 text-red-800 line-through decoration-red-400/60 dark:text-red-200',
+  no_asistio: 'border-l-[3px] border-rose-500 bg-rose-500/10 text-rose-800 dark:text-rose-200'
 };
 const waLink = (phone: string, text: string) => {
   const d = (phone || '').replace(/\D/g, ''); const to = d.length === 10 ? `52${d}` : d;
@@ -248,7 +251,7 @@ export function AgendaTab({ clinic, clients, data, onChanged }: { clinic: string
     setAppointments(prev => prev.filter(x => x.id !== a.id)); setEditing(null); onChanged();
   };
   const tabBtn = (k: typeof section, label: string) => (
-    <button type="button" data-testid={`agenda-sec-${k}`} onClick={() => setSection(k)} className={`rounded-xl px-4 py-2 text-xs font-bold ${section === k ? 'bg-amber-500 text-white' : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-luxe-300'}`}>{label}</button>
+    <button type="button" data-testid={`agenda-sec-${k}`} onClick={() => setSection(k)} data-active={section === k} className="nav-tab">{label}</button>
   );
   return (
     <div className="space-y-6" data-testid="agenda-tab">
@@ -256,7 +259,7 @@ export function AgendaTab({ clinic, clients, data, onChanged }: { clinic: string
         <div><h2 className="font-outfit text-2xl font-bold text-slate-800 dark:text-white">Agenda y citas</h2><p className="text-xs text-slate-500 dark:text-luxe-300">Calendario, reservas en línea y recordatorios.</p></div>
         <button type="button" data-testid="new-appt" onClick={() => setEditing({ start: `${todayKey}T10:00` })} className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-5 py-3 text-xs font-bold text-white shadow-md"><Plus className="w-4 h-4" />Nueva cita</button>
       </div>
-      <div className="flex flex-wrap gap-2">{tabBtn('agenda', 'Calendario')}{tabBtn('online', 'Reservas en línea')}{tabBtn('recordatorios', 'Recordatorios')}{tabBtn('config', 'Servicios y horarios')}</div>
+      <div className="nav-rail">{tabBtn('agenda', 'Calendario')}{tabBtn('online', 'Reservas en línea')}{tabBtn('recordatorios', 'Recordatorios')}{tabBtn('config', 'Servicios y horarios')}</div>
 
       {section === 'agenda' && (
         <div className="liquid-glass rounded-3xl p-5 space-y-4">

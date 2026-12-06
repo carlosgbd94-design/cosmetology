@@ -644,12 +644,12 @@ function Stage(props: StageProps) {
       )}
 
       {badge && (
-        <span className="absolute top-2 left-2 bg-slate-900/85 text-amber-400 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider shadow-lg backdrop-blur-md z-20 pointer-events-none">{badge}</span>
+        <span className="chip chip-glass absolute top-2 left-2 z-20 pointer-events-none">{badge}</span>
       )}
       {layout === 'compare' && sliderActive && (
         <>
-          <span className="absolute top-2 left-2 bg-slate-900/85 text-amber-400 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider shadow-lg backdrop-blur-md z-20 pointer-events-none">Antes</span>
-          <span className="absolute top-2 right-2 bg-amber-500/90 text-white text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider shadow-lg backdrop-blur-md z-20 pointer-events-none">Después</span>
+          <span className="chip chip-glass absolute top-2 left-2 z-20 pointer-events-none">Antes</span>
+          <span className="chip chip-glass absolute top-2 right-2 z-20 pointer-events-none">Después</span>
         </>
       )}
 

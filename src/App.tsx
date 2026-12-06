@@ -4753,7 +4753,7 @@ export default function App() {
           <div className="text-center flex flex-col items-center gap-2">
             <img src="https://raw.githubusercontent.com/carlosgbd94-design/Logos/refs/heads/main/logo_xarixuri_cosmetolog_a-removebg-preview.png" alt="Xarixuri Cosmetología" className="h-16 w-auto object-contain dark:brightness-110 mb-1" />
             <h2 className="font-outfit text-xl font-bold text-white">Estación Médica Estética</h2>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-400 text-[10px] font-bold uppercase tracking-wider">
+            <div className="chip">
               <Lock className="w-3 h-3" /> Control de Licencia de Dispositivo
             </div>
           </div>
@@ -4811,18 +4811,18 @@ export default function App() {
       )}
 
       {/* Navigation Header */}
-      <nav className="w-full border-b border-slate-200/50 dark:border-white/5 bg-white/95 dark:bg-luxe-900/95 sticky top-0 z-40">
+      <nav className="w-full border-b border-slate-200/50 dark:border-white/5 bg-white dark:bg-luxe-900 sticky top-0 z-40 shadow-[0_12px_28px_-22px_rgba(18,18,21,0.45)]">
         <div className="max-w-7xl mx-auto px-4 py-3 sm:px-6 flex flex-wrap gap-x-4 gap-y-3 items-center justify-between">
           <div className="flex items-center justify-between w-full md:w-auto gap-3 order-1">
             <div className="flex items-center gap-3">
               <img src="https://raw.githubusercontent.com/carlosgbd94-design/Logos/refs/heads/main/logo_xarixuri_cosmetolog_a-removebg-preview.png" alt="Xarixuri" className="h-10 md:h-12 w-auto object-contain dark:brightness-110" />
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ml-2">
+              <div className="chip chip-jade chip-bare ml-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                 <span>{syncStatus === 'online' ? 'En línea' : syncStatus === 'syncing' ? 'Sincronizando...' : 'Local'}</span>
               </div>
               {licenseDevices && (
                 <div
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase border border-slate-200/50 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-luxe-300"
+                  className="chip chip-ink chip-bare"
                   title={`Esta licencia está activada en ${licenseDevices.used} de ${licenseDevices.max} dispositivos permitidos.`}
                 >
                   <Key className="w-3 h-3 text-amber-500" />
@@ -4837,9 +4837,9 @@ export default function App() {
             </div>
           </div>
 
-          <div className="order-3 flex w-full bg-slate-100 dark:bg-white/5 border border-slate-200/30 dark:border-white/5 p-1 rounded-2xl overflow-x-auto">
+          <div className="nav-rail order-3 w-full">
             {(['dashboard', 'generator', 'agenda', 'finanzas', 'atlas', 'inventory', 'records'] as const).filter(tab => canUseModule(tab)).map(tab => (
-              <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold transition-all ${activeTab === tab ? 'bg-white text-slate-800 dark:bg-white/10 dark:text-white shadow-sm' : 'text-slate-500 dark:text-luxe-300'}`}>
+              <button key={tab} onClick={() => setActiveTab(tab)} data-active={activeTab === tab} className="nav-tab">
                 {tab === 'generator' ? 'Generador de Fichas' : tab === 'inventory' ? 'Gestión de Catálogo' : tab === 'dashboard' ? 'Tablero' : tab === 'agenda' ? 'Agenda' : tab === 'finanzas' ? 'Pagos' : tab === 'atlas' ? 'Atlas' : 'Expedientes Clínicos'}
               </button>
             ))}
@@ -5777,7 +5777,7 @@ export default function App() {
                                   </span>
                                   <span className="text-[10px] text-slate-400">{p.brandLine}</span>
                                 </div>
-                                <span className="text-[10px] font-semibold text-amber-600 bg-amber-500/10 px-2 py-0.5 rounded-md shrink-0">Cargar</span>
+                                <span className="chip shrink-0">Cargar</span>
                               </div>
                             ))}
                           </div>
@@ -6289,7 +6289,7 @@ export default function App() {
                     {selectedCustomRoutine.prescriptions.map((pres, idx) => (
                       <div key={idx} className="pt-4 first:pt-0 grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div className="space-y-1">
-                          <span className="inline-block bg-amber-550/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                          <span className="chip">
                             {pres.stepName}
                           </span>
                           <h4 className="text-xs font-bold text-slate-800 dark:text-white mt-1">
@@ -6383,7 +6383,7 @@ export default function App() {
                             title="Arrastra a una fase de la rutina"
                           >
                             <div className="relative mb-1 h-14 w-full overflow-hidden rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center">
-                              {productPhotos[p.id] ? <img src={productPhotos[p.id]} alt={p.name} draggable={false} className="h-full w-full object-cover" /> : <span className="text-[9px] text-slate-400">Sin foto</span>}
+                              {productPhotos[p.id] ? <img src={productPhotos[p.id]} alt={p.name} draggable={false} className="h-full w-full object-cover" /> : <span className="ph-box h-full w-full">Sin foto</span>}
                               <label className="absolute bottom-0.5 right-0.5 cursor-pointer rounded-md bg-white/90 px-1.5 py-0.5 text-[9px] font-bold text-amber-700 shadow" onClick={e => e.stopPropagation()} title="Subir foto del producto">
                                 📷<input type="file" accept="image/*" data-photo-input={p.id} className="hidden" onChange={e => { void handlePhotoUpload(p.id, e.target.files?.[0]); e.target.value = ''; }} />
                               </label>
@@ -6508,7 +6508,7 @@ export default function App() {
                                   </div>
                                 ) : (
                                   <>
-                                    <span className="inline-block bg-amber-550/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                                    <span className="chip">
                                       {step.stepName}
                                     </span>
                                     <button
@@ -6520,7 +6520,7 @@ export default function App() {
                                       <Pencil className="w-3 h-3" />
                                     </button>
                                     {autoProduct && (
-                                      <span className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[9px] font-bold px-2 py-0.5 rounded-md">
+                                      <span className="chip chip-jade">
                                         ✓ Catálogo
                                       </span>
                                     )}
@@ -6746,7 +6746,7 @@ export default function App() {
                                 <span className="font-semibold text-slate-800 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400">
                                   {b}
                                 </span>
-                                <span className="text-[9px] bg-amber-500/10 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-full font-bold">
+                                <span className="chip">
                                   Usar Marca
                                 </span>
                               </div>
@@ -6908,7 +6908,7 @@ export default function App() {
                                 <span className="font-semibold text-slate-800 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400">
                                   {actionText}
                                 </span>
-                                <span className="text-[9px] bg-amber-500/10 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-full font-bold">
+                                <span className="chip">
                                   Usar Efecto
                                 </span>
                               </div>
@@ -7007,17 +7007,17 @@ export default function App() {
                             <td className="py-2 px-4">
                               {productPhotos[p.id]
                                 ? <img src={productPhotos[p.id]} alt={p.name} data-testid="catalog-photo" className="h-11 w-11 rounded-lg border border-slate-200 bg-white object-cover" />
-                                : <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 text-[8px] text-slate-400 dark:border-white/10 dark:bg-white/5">Sin foto</div>}
+                                : <div className="ph-box h-11 w-11">Sin foto</div>}
                             </td>
-                            <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500 dark:text-luxe-400">{p.sku}</td>
+                            <td className="py-3.5 px-4 font-mono text-[11px] whitespace-nowrap text-slate-500 dark:text-luxe-400">{p.sku}</td>
                             <td className="py-3.5 px-4 font-bold">{p.name}</td>
                             <td className="py-3.5 px-4">
-                              <span className="whitespace-nowrap px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">
+                              <span className="chip">
                                 {displayType}
                               </span>
                             </td>
                             <td className="py-3.5 px-4">{p.brandLine}</td>
-                            <td className="py-3.5 px-4">${p.retailPrice.toFixed(2)} MXN</td>
+                            <td className="py-3.5 px-4 whitespace-nowrap font-semibold">${p.retailPrice.toFixed(2)} <span className="text-[9px] font-normal text-slate-400">MXN</span></td>
                             <td className="py-3.5 px-4">
                               {p.stockQuantity === undefined || p.stockQuantity === null ? (
                                 <span className="text-[10px] text-slate-400 italic">—</span>
@@ -7033,25 +7033,22 @@ export default function App() {
                             </td>
                             <td className="py-3.5 px-4 truncate max-w-[150px]">{parsedActives}</td>
                             <td className="py-3.5 px-4">
-                              <span className={`whitespace-nowrap px-2 py-0.5 rounded-full text-[9px] font-bold ${
-                                p.isProfessionalUse === 2 || p.isProfessionalUse === '2' ? 'bg-blue-100 text-blue-700' :
-                                (p.isProfessionalUse === 1 || p.isProfessionalUse === true || p.isProfessionalUse === '1' ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700')
-                              }`}>
+                              <span className={`chip ${p.isProfessionalUse === 2 || p.isProfessionalUse === '2' ? 'chip-sky' : (p.isProfessionalUse === 1 || p.isProfessionalUse === true || p.isProfessionalUse === '1' ? '' : 'chip-jade')}`}>
                                 {p.isProfessionalUse === 2 || p.isProfessionalUse === '2' ? 'Ambos' :
                                  (p.isProfessionalUse === 1 || p.isProfessionalUse === true || p.isProfessionalUse === '1' ? 'Cabina' : 'Apoyo Casa')}
                               </span>
                             </td>
-                            <td className="py-3.5 px-4 flex flex-wrap gap-1 max-w-[180px]">
+                            <td className="py-3.5 px-4"><div className="flex max-w-[180px] flex-wrap gap-1">
                               {bios.length === 0 ? (
-                                <span className="text-[9px] text-slate-400 italic">Todos</span>
+                                <span className="chip chip-ink chip-bare">Todos</span>
                               ) : (
                                 bios.map(b => (
-                                  <span key={b} className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/5 text-[9px] font-medium text-slate-600 dark:text-luxe-300">
+                                  <span key={b} className="chip chip-ink chip-bare">
                                     {b.split(' ')[0]}
                                   </span>
                                 ))
                               )}
-                            </td>
+                            </div></td>
                             <td className="py-3.5 px-4 text-right space-x-2">
                               <button onClick={() => handleEditProductClick(p)} className="text-blue-600 dark:text-blue-400 hover:underline" title="Editar Producto">
                                 <Edit className="w-4 h-4 inline" />
@@ -7432,7 +7429,7 @@ export default function App() {
                           <div>
                             <h3 className="font-outfit text-sm font-bold text-slate-800 dark:text-white flex items-center gap-2">
                               {pat.firstNameEncrypted} {pat.lastNameEncrypted}
-                              <span className="text-[9px] bg-slate-100 dark:bg-white/5 px-2 py-0.5 rounded-full font-bold text-slate-400 tracking-wider">
+                              <span className="chip chip-ink">
                                 {pat.folio || pat.id}
                               </span>
                             </h3>
@@ -7529,7 +7526,7 @@ export default function App() {
                                         <span className="font-outfit text-xs font-bold text-slate-800 dark:text-white">
                                           Sesión del {new Date(consultation.visitDate).toLocaleDateString()}
                                         </span>
-                                        <span className="px-2 py-0.5 rounded-full text-[8px] font-bold uppercase bg-amber-500/10 text-amber-500">
+                                        <span className="chip">
                                           {consultation.state}
                                         </span>
                                         <span className="text-[10px] text-slate-400 font-mono">({consultation.id})</span>
@@ -7930,7 +7927,7 @@ export default function App() {
                       <div key={p.id} className="bg-slate-900/60 p-3 rounded-xl border border-slate-700/50 space-y-1 text-xs">
                         <div className="flex justify-between items-center">
                           <span className="font-bold text-amber-300">Paso {i + 1}: {p.stepName}</span>
-                          <span className="text-[9px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full font-bold">Capas</span>
+                          <span className="chip">Capas</span>
                         </div>
                         <span className="font-semibold block text-slate-100">{p.customProductName || p.productDetails?.name}</span>
                         <p className="text-[10px] text-slate-300">{p.dosageInstructions}</p>
@@ -7954,7 +7951,7 @@ export default function App() {
                       <div key={p.id} className="bg-slate-900/60 p-3 rounded-xl border border-slate-700/50 space-y-1 text-xs">
                         <div className="flex justify-between items-center">
                           <span className="font-bold text-indigo-300">Paso {i + 1}: {p.stepName}</span>
-                          <span className="text-[9px] bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded-full font-bold">Capas</span>
+                          <span className="chip chip-sky">Capas</span>
                         </div>
                         <span className="font-semibold block text-slate-100">{p.customProductName || p.productDetails?.name}</span>
                         <p className="text-[10px] text-slate-300">{p.dosageInstructions}</p>

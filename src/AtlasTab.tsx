@@ -85,8 +85,8 @@ export function AtlasTab({ clinic, catalogIngredients }: { clinic: string; catal
   return (
     <div className="space-y-6" data-testid="atlas-tab">
       <div><h2 className="font-outfit text-2xl font-bold text-slate-800 dark:text-white">Atlas dermocosmético</h2><p className="text-xs text-slate-500 dark:text-luxe-300">Herramientas visuales de apoyo para tus asesorías. Material educativo; no sustituye la valoración profesional.</p></div>
-      <div className="flex flex-wrap gap-2">
-        {SECTIONS.map(s => <button key={s.k} type="button" data-testid={`atlas-${s.k}`} onClick={() => setSec(s.k)} className={`rounded-xl px-4 py-2 text-xs font-bold ${sec === s.k ? 'bg-amber-500 text-white' : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-luxe-300'}`}>{s.label}</button>)}
+      <div className="nav-rail">
+        {SECTIONS.map(s => <button key={s.k} type="button" data-testid={`atlas-${s.k}`} onClick={() => setSec(s.k)} data-active={sec === s.k} className="nav-tab">{s.label}</button>)}
       </div>
 
       {sec === 'biotipos' && (
@@ -135,7 +135,7 @@ export function AtlasTab({ clinic, catalogIngredients }: { clinic: string; catal
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {actives.map(a => (
               <div key={a.name} className="liquid-glass rounded-3xl p-5 space-y-1" data-testid="atlas-active">
-                <div className="flex items-center justify-between"><p className="font-outfit font-bold text-slate-800 dark:text-white">{a.name}</p><span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">{a.when}</span></div>
+                <div className="flex items-center justify-between"><p className="font-outfit font-bold text-slate-800 dark:text-white">{a.name}</p><span className="chip">{a.when}</span></div>
                 <p className="text-xs text-slate-600 dark:text-luxe-200"><strong>Para:</strong> {a.use}</p>
                 <p className="text-xs text-red-600"><strong>Precauciones:</strong> {a.avoid}</p>
                 <p className="text-xs text-slate-500">{a.note}</p>

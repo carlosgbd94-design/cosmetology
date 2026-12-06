@@ -192,3 +192,84 @@ select.smart-input option {
   writing-mode: horizontal-tb !important;
   white-space: normal !important;
 }
+
+/* =====================================================================
+   Sistema visual Xarixuri: etiquetas (chips), pestañas, indicadores
+   ===================================================================== */
+.chip {
+  --c-fg: #6e5716; --c-bg: rgba(212, 175, 55, 0.16); --c-line: rgba(181, 144, 43, 0.38);
+  --c-dot: #C9A227; --c-halo: rgba(212, 175, 55, 0.28);
+  display: inline-flex; align-items: center; gap: 0.45rem; flex: none;
+  height: 1.4rem; padding: 0 0.62rem 0 0.52rem; border-radius: 0.4rem;
+  font-family: Sora, Urbanist, sans-serif; font-size: 0.625rem; font-weight: 600; line-height: 1;
+  letter-spacing: 0.085em; text-transform: uppercase; white-space: nowrap;
+  color: var(--c-fg);
+  background: linear-gradient(180deg, var(--c-bg), transparent 170%);
+  border: 1px solid var(--c-line);
+}
+.chip::before {
+  content: ""; flex: none; width: 0.34rem; height: 0.34rem; transform: rotate(45deg);
+  background: var(--c-dot); box-shadow: 0 0 0 2px var(--c-halo);
+}
+.chip-jade { --c-fg: #0d6a52; --c-bg: rgba(16, 185, 129, 0.15); --c-line: rgba(16, 150, 110, 0.35); --c-dot: #10B981; --c-halo: rgba(16, 185, 129, 0.25); }
+.chip-ruby { --c-fg: #9b1c3a; --c-bg: rgba(225, 29, 72, 0.12); --c-line: rgba(190, 24, 60, 0.35); --c-dot: #E11D48; --c-halo: rgba(225, 29, 72, 0.22); }
+.chip-sky  { --c-fg: #234fa3; --c-bg: rgba(59, 108, 232, 0.13); --c-line: rgba(59, 108, 232, 0.34); --c-dot: #3B6CE8; --c-halo: rgba(59, 108, 232, 0.22); }
+.chip-rose { --c-fg: #a2306a; --c-bg: rgba(219, 70, 150, 0.13); --c-line: rgba(200, 60, 135, 0.34); --c-dot: #DB4696; --c-halo: rgba(219, 70, 150, 0.22); }
+.chip-ink  { --c-fg: #55524b; --c-bg: rgba(18, 18, 21, 0.06); --c-line: rgba(18, 18, 21, 0.18); --c-dot: #8a867c; --c-halo: rgba(18, 18, 21, 0.1); }
+.chip-glass {
+  --c-fg: #F3D98A; --c-bg: rgba(10, 10, 13, 0.7); --c-line: rgba(243, 217, 138, 0.5); --c-dot: #F3D98A; --c-halo: rgba(243, 217, 138, 0.25);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.55);
+}
+.chip-bare::before { display: none; }
+.chip-bare { padding-left: 0.6rem; }
+.dark .chip { --c-fg: #F0D58A; --c-bg: rgba(212, 175, 55, 0.2); --c-line: rgba(212, 175, 55, 0.4); --c-dot: #F3D98A; --c-halo: rgba(243, 217, 138, 0.2); }
+.dark .chip-jade { --c-fg: #6ee7b7; --c-bg: rgba(16, 185, 129, 0.2); --c-line: rgba(52, 211, 153, 0.4); --c-dot: #34D399; --c-halo: rgba(52, 211, 153, 0.2); }
+.dark .chip-ruby { --c-fg: #fda4af; --c-bg: rgba(244, 63, 94, 0.2); --c-line: rgba(251, 113, 133, 0.4); --c-dot: #FB7185; --c-halo: rgba(251, 113, 133, 0.2); }
+.dark .chip-sky  { --c-fg: #a5c0ff; --c-bg: rgba(96, 140, 255, 0.2); --c-line: rgba(130, 165, 255, 0.4); --c-dot: #82A5FF; --c-halo: rgba(130, 165, 255, 0.2); }
+.dark .chip-rose { --c-fg: #f9a8d4; --c-bg: rgba(236, 100, 170, 0.2); --c-line: rgba(244, 114, 182, 0.4); --c-dot: #F472B6; --c-halo: rgba(244, 114, 182, 0.2); }
+.dark .chip-ink  { --c-fg: #c9c5bb; --c-bg: rgba(255, 255, 255, 0.07); --c-line: rgba(255, 255, 255, 0.2); --c-dot: #9a968c; --c-halo: rgba(255, 255, 255, 0.08); }
+.dark .chip-glass { --c-fg: #F3D98A; }
+
+/* Riel de pestañas: texto + línea dorada activa (sin pastillas) */
+.nav-rail { display: flex; gap: 0.15rem; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid rgba(18, 18, 21, 0.09); }
+.nav-rail::-webkit-scrollbar { display: none; }
+.dark .nav-rail { border-bottom-color: rgba(255, 255, 255, 0.09); }
+.nav-tab {
+  position: relative; flex: none; padding: 0.75rem 1.05rem; white-space: nowrap;
+  font-family: Sora, Urbanist, sans-serif; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em;
+  color: #8d887c; background: none; border: 0; cursor: pointer;
+}
+.nav-tab:hover { color: #121215; }
+.nav-tab[data-active="true"] { color: #121215; }
+.nav-tab[data-active="true"]::after {
+  content: ""; position: absolute; left: 0.7rem; right: 0.7rem; bottom: -1px; height: 2px; border-radius: 2px 2px 0 0;
+  background: linear-gradient(90deg, #B5902B, #F3D98A 55%, #B5902B);
+}
+.nav-tab[data-active="true"]::before {
+  content: ""; position: absolute; left: 50%; bottom: -5px; width: 5px; height: 5px; transform: translateX(-50%) rotate(45deg);
+  background: #D4AF37; box-shadow: 0 0 10px 2px rgba(212, 175, 55, 0.55);
+}
+.dark .nav-tab { color: #8f8b80; }
+.dark .nav-tab:hover, .dark .nav-tab[data-active="true"] { color: #FAF9F6; }
+
+/* Marco para fotos pendientes */
+.ph-box {
+  display: flex; align-items: center; justify-content: center; text-align: center; color: #a39d8e;
+  font-family: Sora, Urbanist, sans-serif; font-size: 0.5rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+  background: repeating-linear-gradient(135deg, rgba(181, 144, 43, 0.07) 0 5px, transparent 5px 10px), #FBF9F3;
+  border: 1px solid rgba(181, 144, 43, 0.22); border-radius: 0.6rem;
+}
+.dark .ph-box { background: repeating-linear-gradient(135deg, rgba(212, 175, 55, 0.08) 0 5px, transparent 5px 10px), #15151a; border-color: rgba(212, 175, 55, 0.2); color: #8f8b80; }
+
+/* Indicadores (KPI): número grande, etiqueta mínima y esquina dorada */
+.kpi { position: relative; overflow: hidden; }
+.kpi::after {
+  content: ""; position: absolute; top: 0; right: 0; width: 2.2rem; height: 2.2rem; pointer-events: none;
+  background: linear-gradient(225deg, rgba(212, 175, 55, 0.28), transparent 60%);
+}
+.kpi-label { font-family: Sora, Urbanist, sans-serif; font-size: 0.6rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #8d887c; }
+.kpi-value { font-family: Sora, Urbanist, sans-serif; font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; color: #121215; }
+.dark .kpi-value { color: #FAF9F6; }
+
+/* Encabezados con carácter */
+.h-display { font-family: Sora, Urbanist, sans-serif; letter-spacing: -0.03em; }

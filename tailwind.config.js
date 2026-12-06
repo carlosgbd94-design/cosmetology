@@ -12,6 +12,7 @@ export default {
       fontFamily: {
         sans: ['Urbanist', 'sans-serif'],
         sora: ['Sora', 'sans-serif'],
+        outfit: ['Sora', 'Urbanist', 'sans-serif'],
       },
       transitionProperty: {
         'all-custom': 'all',

@@ -114,7 +114,7 @@ function CompareSlider({ before, after, heightClass }: { before?: string; after?
           alt={before ? 'Antes' : 'Después'}
           className={`absolute inset-0 w-full h-full object-cover`}
         />
-        <span className="absolute bottom-2 left-2 bg-slate-900/80 text-amber-400 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shadow">
+        <span className="chip chip-glass absolute bottom-2 left-2">
           Falta "{missing}"
         </span>
       </div>
@@ -134,7 +134,7 @@ function CompareSlider({ before, after, heightClass }: { before?: string; after?
       className={`relative w-full ${heightClass} rounded-xl overflow-hidden select-none cursor-ew-resize border border-slate-200 dark:border-white/10 shadow-xl bg-black`}
     >
       <img src={after} alt="Después" className={`absolute inset-0 w-full h-full object-cover pointer-events-none`} />
-      <span className="absolute top-2 right-2 bg-amber-500/90 text-white text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shadow-lg backdrop-blur-md">
+      <span className="chip chip-glass absolute top-2 right-2">
         Después
       </span>
 
@@ -144,7 +144,7 @@ function CompareSlider({ before, after, heightClass }: { before?: string; after?
           alt="Antes"
           className={`absolute inset-0 w-full h-full object-cover pointer-events-none`}
         />
-        <span className="absolute top-2 left-2 bg-slate-900/90 text-amber-400 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shadow-lg backdrop-blur-md">
+        <span className="chip chip-glass absolute top-2 left-2">
           Antes
         </span>
       </div>

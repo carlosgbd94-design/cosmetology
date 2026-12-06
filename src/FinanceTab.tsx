@@ -7,7 +7,7 @@ import { ReceiptPDF } from './ReceiptPDF';
 import type { ClientRef } from './AgendaTab';
 
 const field = 'smart-input w-full text-xs py-2 px-3';
-const lab = 'text-[10px] font-bold uppercase tracking-wider text-slate-400';
+const lab = 'kpi-label';
 const DEFAULT_LOGO = 'https://raw.githubusercontent.com/carlosgbd94-design/Logos/refs/heads/main/logo_xarixuri_cosmetolog_a-removebg-preview.png';
 
 export function useFinanceData() {
@@ -69,8 +69,8 @@ export function FinanceTab({ clinic, clients, appointments, services, data, onNo
     <div className="space-y-6" data-testid="finance-tab">
       <div><h2 className="font-outfit text-2xl font-bold text-slate-800 dark:text-white">Pagos y paquetes</h2><p className="text-xs text-slate-500 dark:text-luxe-300">Cobros por sesión o paquete, saldos pendientes y recibos en PDF.</p></div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="liquid-glass rounded-2xl p-4"><p className={lab}>Ingresos del mes</p><p className="text-xl font-bold text-slate-900 dark:text-white" data-testid="month-total">{money(monthTotal)}</p></div>
-        {(['efectivo', 'tarjeta', 'transferencia'] as const).map(m => <div key={m} className="liquid-glass rounded-2xl p-4"><p className={lab}>{m}</p><p className="text-lg font-bold text-slate-800 dark:text-white">{money(byMethod[m] || 0)}</p></div>)}
+        <div className="liquid-glass kpi rounded-2xl p-4 space-y-2"><p className={lab}>Ingresos del mes</p><p className="kpi-value text-2xl" data-testid="month-total">{money(monthTotal)}</p></div>
+        {(['efectivo', 'tarjeta', 'transferencia'] as const).map(m => <div key={m} className="liquid-glass kpi rounded-2xl p-4 space-y-2"><p className={lab}>{m}</p><p className="kpi-value text-xl">{money(byMethod[m] || 0)}</p></div>)}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

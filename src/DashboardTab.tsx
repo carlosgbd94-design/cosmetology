@@ -31,7 +31,7 @@ export function DashboardTab({ clients, appointments, services, payments, produc
   const max = Math.max(1, ...trend.map(t => t.total));
 
   const Kpi = ({ icon, label, value, testid }: { icon: React.ReactNode; label: string; value: string; testid: string }) => (
-    <div className="liquid-glass rounded-2xl p-4 space-y-1"><div className="flex items-center gap-2 text-slate-400">{icon}<span className="text-[10px] font-bold uppercase tracking-wider">{label}</span></div><p className="text-2xl font-bold text-slate-900 dark:text-white" data-testid={testid}>{value}</p></div>
+    <div className="liquid-glass kpi rounded-2xl p-4 space-y-2"><div className="flex items-center gap-2 text-amber-600/80">{icon}<span className="kpi-label">{label}</span></div><p className="kpi-value text-2xl md:text-[1.7rem]" data-testid={testid}>{value}</p></div>
   );
   return (
     <div className="space-y-6" data-testid="dashboard-tab">
