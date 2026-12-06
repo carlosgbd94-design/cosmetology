@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import { CalendarDays, ChevronLeft, ChevronRight, Copy, Plus, Trash2, X } from 'lucide-react';
 import {
-  ACTIVE_STATUSES, Appointment, ApptStatus, Availability, DEFAULT_AVAILABILITY, DEFAULT_SERVICES, LS, STATUS_LABEL, Service,
+  ACTIVE_STATUSES, Appointment, ApptStatus, Availability, DEFAULT_AVAILABILITY, DEFAULT_SERVICES, SERVICE_CATALOG, LS, STATUS_LABEL, Service,
   addMinutes, parseLocal, readAvailability, saveList, toDateKey, toLocalIso, uid
 } from './agenda';
 import { useStoredList } from './useStored';
@@ -174,15 +174,21 @@ function ConfigPanel({ services, setServices, availability, setAvailability }: {
     <div className="space-y-4">
       <div className="space-y-2">
         <p className={lab}>Servicios</p>
-        {services.map((s, i) => (
-          <div key={s.id} className="grid grid-cols-12 gap-2">
-            <input className={`${field} col-span-6`} value={s.name} onChange={e => setServices(services.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
-            <input type="number" min={10} step={5} className={`${field} col-span-2`} value={s.durationMin} onChange={e => setServices(services.map((x, j) => j === i ? { ...x, durationMin: Number(e.target.value) || 30 } : x))} title="Minutos" />
-            <input type="number" min={0} className={`${field} col-span-3`} value={s.price} onChange={e => setServices(services.map((x, j) => j === i ? { ...x, price: Number(e.target.value) || 0 } : x))} title="Precio" />
-            <button type="button" onClick={() => setServices(services.filter((_, j) => j !== i))} className="col-span-1 text-red-500"><Trash2 className="w-4 h-4" /></button>
+        {services.map((s, i) => {
+          const upd = (patch: Partial<Service>) => setServices(services.map((x, j) => j === i ? { ...x, ...patch } : x));
+          return (
+          <div key={s.id} className="grid grid-cols-12 gap-2 rounded-xl border border-slate-200/70 dark:border-white/10 p-2.5">
+            <input className={`${field} col-span-12 sm:col-span-6`} value={s.name} onChange={e => upd({ name: e.target.value })} placeholder="Nombre del servicio" />
+            <input className={`${field} col-span-12 sm:col-span-6`} list="svc-categories" value={s.category || ''} onChange={e => upd({ category: e.target.value })} placeholder="Categoría (Faciales, Peelings…)" />
+            <input type="number" min={10} step={5} className={`${field} col-span-5 sm:col-span-3`} value={s.durationMin} onChange={e => upd({ durationMin: Number(e.target.value) || 30 })} title="Minutos" placeholder="Min" />
+            <input type="number" min={0} className={`${field} col-span-5 sm:col-span-3`} value={s.price} onChange={e => upd({ price: Number(e.target.value) || 0 })} title="Precio (0 = a consultar)" placeholder="Precio" />
+            <button type="button" onClick={() => setServices(services.filter((_, j) => j !== i))} className="col-span-2 sm:col-span-1 sm:order-last text-red-500 flex items-center justify-center" aria-label="Quitar servicio"><Trash2 className="w-4 h-4" /></button>
+            <input className={`${field} col-span-12 sm:col-span-5`} value={s.description || ''} onChange={e => upd({ description: e.target.value })} placeholder="Descripción breve (la ve la clienta)" />
           </div>
-        ))}
+        ); })}
+        <datalist id="svc-categories">{Array.from(new Set(services.map(x => x.category).filter(Boolean))).map(c => <option key={c} value={c as string} />)}</datalist>
         <button type="button" data-testid="add-service" onClick={() => setServices([...services, { id: uid('svc'), name: 'Nuevo servicio', durationMin: 60, price: 0 }])} className="flex items-center gap-1 text-xs font-bold text-amber-600"><Plus className="w-3.5 h-3.5" />Agregar servicio</button>
+        <button type="button" data-testid="load-catalog" onClick={() => { const have = new Set(services.map(x => x.name.toLowerCase())); setServices([...services, ...SERVICE_CATALOG.filter(c => !have.has(c.name.toLowerCase())).map(c => ({ ...c, id: uid('svc') }))]); }} className="flex items-center gap-1 text-xs font-bold text-amber-600"><Plus className="w-3.5 h-3.5" />Cargar menú sugerido de tratamientos (precios por definir)</button>
       </div>
       <div className="space-y-2">
         <p className={lab}>Horario de atención</p>

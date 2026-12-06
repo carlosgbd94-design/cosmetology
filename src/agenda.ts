@@ -5,7 +5,7 @@ import { markSettingChanged } from './syncedSettings';
 
 export type ApptStatus = 'pendiente' | 'confirmada' | 'completada' | 'cancelada' | 'no_asistio';
 
-export interface Service { id: string; name: string; durationMin: number; price: number }
+export interface Service { id: string; name: string; durationMin: number; price: number; category?: string; description?: string }
 export interface DayHours { open: string; close: string } // 'HH:mm'
 export interface Availability {
   slotMinutes: number;
@@ -60,8 +60,26 @@ export const DEFAULT_AVAILABILITY: Availability = {
 };
 
 export const DEFAULT_SERVICES: Service[] = [
-  { id: 'svc-limpieza', name: 'Limpieza facial profunda', durationMin: 60, price: 600 },
-  { id: 'svc-valoracion', name: 'Valoración de piel', durationMin: 30, price: 300 }
+  { id: 'svc-limpieza', name: 'Limpieza facial profunda', durationMin: 60, price: 600, category: 'Faciales', description: 'Higiene profunda, extracción y mascarilla según tu tipo de piel.' },
+  { id: 'svc-valoracion', name: 'Valoración de piel', durationMin: 30, price: 300, category: 'Valoración', description: 'Análisis de tu piel y plan de tratamiento y rutina en casa.' }
+];
+
+/** Menú sugerido de cabina: se carga con un botón en Servicios y horarios. Precio 0 = "a consultar" hasta que se capture el real. */
+export const SERVICE_CATALOG: Service[] = [
+  { id: 'cat-valoracion', name: 'Valoración de piel', durationMin: 30, price: 0, category: 'Valoración', description: 'Análisis de tu piel, historial y plan de tratamiento personalizado.' },
+  { id: 'cat-limpieza', name: 'Limpieza facial profunda', durationMin: 60, price: 0, category: 'Faciales', description: 'Higiene profunda, extracción y mascarilla según tu tipo de piel.' },
+  { id: 'cat-hidratante', name: 'Facial hidratante', durationMin: 60, price: 0, category: 'Faciales', description: 'Hidratación intensiva para piel seca, opaca o deshidratada.' },
+  { id: 'cat-antiacne', name: 'Facial antiacné', durationMin: 75, price: 0, category: 'Faciales', description: 'Control de grasa e imperfecciones con activos purificantes.' },
+  { id: 'cat-antiedad', name: 'Facial antiedad', durationMin: 75, price: 0, category: 'Faciales', description: 'Activos reafirmantes y luminosidad para líneas de expresión.' },
+  { id: 'cat-despigmentante', name: 'Facial despigmentante', durationMin: 75, price: 0, category: 'Faciales', description: 'Unifica el tono y atenúa manchas con fotoprotección guiada.' },
+  { id: 'cat-peeling', name: 'Peeling superficial', durationMin: 45, price: 0, category: 'Peelings', description: 'Renovación celular suave; incluye indicaciones de cuidado posterior.' },
+  { id: 'cat-enzimatico', name: 'Peeling enzimático', durationMin: 40, price: 0, category: 'Peelings', description: 'Exfoliación delicada, ideal para pieles sensibles.' },
+  { id: 'cat-dermaplaning', name: 'Dermaplaning', durationMin: 45, price: 0, category: 'Aparatología', description: 'Exfoliación mecánica que deja la piel suave y luminosa.' },
+  { id: 'cat-microdermo', name: 'Microdermoabrasión', durationMin: 50, price: 0, category: 'Aparatología', description: 'Pulido superficial para textura y poros.' },
+  { id: 'cat-radiofrecuencia', name: 'Radiofrecuencia facial', durationMin: 50, price: 0, category: 'Aparatología', description: 'Calor controlado para estimular firmeza.' },
+  { id: 'cat-led', name: 'Terapia LED', durationMin: 30, price: 0, category: 'Aparatología', description: 'Luz LED calmante y regeneradora, sin tiempo de recuperación.' },
+  { id: 'cat-masaje', name: 'Masaje facial con gua sha', durationMin: 45, price: 0, category: 'Relajación', description: 'Drenaje y relajación facial con técnica de gua sha.' },
+  { id: 'cat-ojeras', name: 'Tratamiento de ojeras', durationMin: 40, price: 0, category: 'Faciales', description: 'Cuidado específico del contorno de ojos.' }
 ];
 
 export function readList<T>(key: string, fallback: T[] = []): T[] {

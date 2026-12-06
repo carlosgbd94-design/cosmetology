@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Loader2, Moon, Sun, CalendarDays } from 'lucide-react';
+import { GlassPillTabs } from './GlassPillTabs';
 import { fetchPublicLink, fetchPublicResponses, submitPublicResponse } from './publicLinks';
 import { Availability, BusySlot, Service, computeSlots, parseLocal, pad, toDateKey, addMinutes, uid } from './agenda';
 
 // Páginas públicas para clientas: sin login, sin licencia, sin instalar nada (se abren desde un enlace).
-const Shell = ({ clinic, children }: { clinic?: string; children: React.ReactNode }) => (
-  <div className="min-h-screen bg-gradient-to-b from-amber-50 via-white to-white text-slate-800">
-    <div className="mx-auto w-full max-w-md px-4 py-6 space-y-5">
-      <p className="text-center font-outfit text-sm font-bold tracking-wide text-amber-700">{clinic || 'Xarixuri Cosmetología'}</p>
+const Shell = ({ clinic, children, wide }: { clinic?: string; children: React.ReactNode; wide?: boolean }) => (
+  <div className="public-shell min-h-screen text-slate-800 dark:text-luxe-100">
+    <div className={`mx-auto w-full ${wide ? 'max-w-5xl' : 'max-w-md'} px-4 py-6 space-y-6`}>
+      <p className="text-center font-outfit text-[11px] font-bold uppercase tracking-[0.28em] text-amber-700 dark:text-amber-300">{clinic || 'Xarixuri Cosmetología'}</p>
       {children}
     </div>
   </div>
@@ -177,10 +178,15 @@ export function IntakeFormPage({ token }: { token: string }) {
 export interface BookingPayload { clinic: string; services: Service[]; availability: Availability; busy: BusySlot[]; updatedAt: string }
 export interface BookingRequest { requestId: string; name: string; phone: string; email: string; serviceId: string; serviceName: string; start: string; end: string; notes: string }
 
+const SERVICE_PART = (h: number) => (h < 12 ? 'Mañana' : h < 18 ? 'Tarde' : 'Noche');
+const icsStamp = (iso: string) => iso.replace(/[-:]/g, '').slice(0, 13) + '00';
+const money0 = (n: number) => (n > 0 ? `$${n.toLocaleString('es-MX')}` : 'Precio a consultar');
+
 export function BookingPage({ token }: { token: string }) {
   const [data, setData] = useState<BookingPayload | null | undefined>(undefined);
   const [liveBusy, setLiveBusy] = useState<BusySlot[]>([]);
   const [serviceId, setServiceId] = useState('');
+  const [cat, setCat] = useState('Todos');
   const [dateKey, setDateKey] = useState('');
   const [slot, setSlot] = useState('');
   const [form, setForm] = useState({ name: '', phone: '', email: '', notes: '' });
@@ -204,6 +210,17 @@ export function BookingPage({ token }: { token: string }) {
     for (let i = 0; i < 28; i++) { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i); if (data?.availability.days[String(d.getDay())]) out.push(toDateKey(d)); }
     return out;
   }, [data]);
+  const categories = useMemo(() => ['Todos', ...Array.from(new Set((data?.services || []).map(s => s.category).filter(Boolean) as string[]))], [data]);
+  const shown = (data?.services || []).filter(s => cat === 'Todos' || s.category === cat);
+  const grouped = useMemo(() => {
+    const g: Record<string, string[]> = { Mañana: [], Tarde: [], Noche: [] };
+    slots.forEach(t => g[SERVICE_PART(parseLocal(t).getHours())].push(t));
+    return Object.entries(g).filter(([, v]) => v.length);
+  }, [slots]);
+  const step = !service ? 1 : !slot ? 2 : 3;
+  const endIso = service && slot ? addMinutes(slot, service.durationMin) : '';
+  const fmtT = (iso: string) => parseLocal(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+  const fmtD = (iso: string) => parseLocal(iso).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -223,63 +240,105 @@ export function BookingPage({ token }: { token: string }) {
     } catch (err) { console.error(err); setStatus('error'); }
   };
 
+  const downloadIcs = () => {
+    if (!service || !slot) return;
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Reserva//ES', 'BEGIN:VEVENT', `UID:${slot}-${token}@reserva`, `DTSTAMP:${icsStamp(new Date().toISOString())}Z`, `DTSTART:${icsStamp(slot)}`, `DTEND:${icsStamp(endIso)}`, `SUMMARY:${service.name} · ${data?.clinic || ''}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'mi-cita.ics'; a.click();
+  };
+
   if (data === undefined) return <Loading />;
   if (!data) return <NotFound />;
   if (status === 'sent') return (
-    <Shell clinic={data.clinic}><div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-8 text-center space-y-2" data-testid="booking-sent">
-      <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
-      <p className="font-bold text-emerald-700">¡Solicitud enviada!</p>
-      <p className="text-sm text-emerald-600">{service?.name} · {parseLocal(slot).toLocaleString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</p>
-      <p className="text-xs text-emerald-600">Tu cosmetóloga confirmará tu cita pronto.</p>
-    </div></Shell>
-  );
-  const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-400';
-  return (
     <Shell clinic={data.clinic}>
-      <div className="text-center space-y-1"><h1 className="font-outfit text-2xl font-bold">Agenda tu cita</h1><p className="text-sm text-slate-500">Elige el servicio, el día y la hora que mejor te quede.</p></div>
-      <form onSubmit={submit} className="space-y-4" data-testid="booking-form">
-        <div className="space-y-2">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">1 · Servicio</p>
-          {data.services.map(s => (
-            <button key={s.id} type="button" data-testid={`booking-service-${s.id}`} onClick={() => { setServiceId(s.id); setSlot(''); }} className={`w-full rounded-2xl border p-3 text-left ${serviceId === s.id ? 'border-amber-500 bg-amber-50' : 'border-slate-200 bg-white'}`}>
-              <span className="block font-bold">{s.name}</span><span className="text-xs text-slate-500">{s.durationMin} min{s.price ? ` · $${s.price}` : ''}</span>
-            </button>
-          ))}
+      <div className="book-ticket" data-testid="booking-sent">
+        <div className="book-check"><CheckCircle2 className="h-9 w-9" /></div>
+        <h1 className="font-outfit text-2xl font-bold">¡Solicitud enviada!</h1>
+        <p className="text-sm text-slate-500">Tu cosmetóloga confirmará tu cita muy pronto.</p>
+        <div className="book-ticket-rows">
+          <div><span>Servicio</span><b>{service?.name}</b></div>
+          <div><span>Día</span><b className="first-letter:uppercase">{fmtD(slot)}</b></div>
+          <div><span>Hora</span><b>{fmtT(slot)} – {fmtT(endIso)}</b></div>
         </div>
-        {service && (
-          <div className="space-y-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">2 · Día</p>
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {days.map(k => { const d = parseLocal(`${k}T00:00`); return (
-                <button key={k} type="button" data-testid={`booking-day-${k}`} onClick={() => { setDateKey(k); setSlot(''); }} className={`shrink-0 rounded-xl border px-3 py-2 text-center ${dateKey === k ? 'border-amber-500 bg-amber-50' : 'border-slate-200 bg-white'}`}>
-                  <span className="block text-[10px] uppercase text-slate-400">{d.toLocaleDateString('es-MX', { weekday: 'short' })}</span><span className="block text-lg font-bold leading-none">{d.getDate()}</span><span className="block text-[10px] text-slate-400">{d.toLocaleDateString('es-MX', { month: 'short' })}</span>
+        <button type="button" onClick={downloadIcs} className="book-ghost"><CalendarDays className="h-4 w-4" /> Agregar a mi calendario</button>
+      </div>
+    </Shell>
+  );
+
+  const steps = ['Tratamiento', 'Día y hora', 'Tus datos'];
+  return (
+    <Shell clinic={data.clinic} wide>
+      <header className="text-center space-y-3">
+        <span className="chip chip-glass chip-bare">Reserva en línea</span>
+        <h1 className="h-display text-3xl sm:text-4xl">Agenda tu cita</h1>
+        <p className="mx-auto max-w-md text-sm text-slate-500">Elige tu tratamiento, el día y la hora. Tu cita se confirma por WhatsApp.</p>
+        <ol className="book-steps" aria-label="Progreso">
+          {steps.map((t, i) => <li key={t} data-state={step > i + 1 ? 'done' : step === i + 1 ? 'now' : 'next'}><i>{step > i + 1 ? '✓' : i + 1}</i><span>{t}</span></li>)}
+        </ol>
+      </header>
+
+      <form onSubmit={submit} id="book-form" className="grid gap-6 lg:grid-cols-[1fr_340px] items-start" data-testid="booking-form">
+        <div className="space-y-6 min-w-0">
+          <section className="book-card space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="book-h"><b>1</b> Tratamiento</h2>
+              {categories.length > 2 && <GlassPillTabs value={cat} onChange={setCat} items={categories.map(c => ({ id: c, label: c }))} />}</div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {shown.map(s => (
+                <button key={s.id} type="button" data-testid={`booking-service-${s.id}`} data-on={serviceId === s.id} onClick={() => { setServiceId(s.id); setSlot(''); }} className="book-svc">
+                  <span className="flex items-start justify-between gap-2"><b className="font-outfit text-[15px] leading-snug">{s.name}</b><i className="book-radio" /></span>
+                  {s.description && <span className="block text-xs leading-relaxed text-slate-500">{s.description}</span>}
+                  <span className="mt-1 flex flex-wrap items-center gap-1.5"><span className="chip chip-ink chip-bare">{s.durationMin} min</span><span className="chip chip-bare">{money0(s.price)}</span>{s.category && <span className="text-[10px] uppercase tracking-wider text-slate-400">{s.category}</span>}</span>
                 </button>
-              ); })}
+              ))}
             </div>
-          </div>
-        )}
-        {service && dateKey && (
-          <div className="space-y-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">3 · Hora</p>
-            {status === 'taken' && <p className="text-sm text-red-600">Ese horario acaba de ocuparse. Elige otro.</p>}
-            {slots.length === 0 ? <p className="text-sm text-slate-400">No hay horarios libres este día.</p> : (
-              <div className="grid grid-cols-4 gap-2">
-                {slots.map(s => <button key={s} type="button" data-testid={`booking-slot-${s}`} onClick={() => setSlot(s)} className={`rounded-xl border py-2 text-sm font-semibold ${slot === s ? 'border-amber-500 bg-amber-500 text-white' : 'border-slate-200 bg-white'}`}>{s.slice(11)}</button>)}
+          </section>
+
+          <section className="book-card space-y-4" data-locked={!service}>
+            <h2 className="book-h"><b>2</b> Día y hora</h2>
+            {!service ? <p className="text-sm text-slate-400">Primero elige un tratamiento.</p> : (<>
+              <div className="book-days">
+                {days.map(k => { const d = parseLocal(`${k}T00:00`); return (
+                  <button key={k} type="button" data-testid={`booking-day-${k}`} data-on={dateKey === k} onClick={() => { setDateKey(k); setSlot(''); }}>
+                    <span>{d.toLocaleDateString('es-MX', { weekday: 'short' })}</span><b>{d.getDate()}</b><span>{d.toLocaleDateString('es-MX', { month: 'short' })}</span>
+                  </button>
+                ); })}
               </div>
-            )}
-          </div>
-        )}
-        {slot && (
-          <div className="space-y-3">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">4 · Tus datos</p>
-            <input required className={input} placeholder="Nombre completo" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
-            <input required type="tel" className={input} placeholder="Teléfono (WhatsApp)" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
-            <input type="email" className={input} placeholder="Correo (opcional)" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
-            <textarea rows={2} className={input} placeholder="Comentarios (opcional)" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />
-            {status === 'error' && <p className="text-sm text-red-600">No se pudo enviar. Inténtalo de nuevo.</p>}
-            <button type="submit" disabled={status === 'sending'} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 py-3 font-bold text-white disabled:opacity-60"><CalendarDays className="h-4 w-4" />{status === 'sending' ? 'Enviando…' : 'Solicitar cita'}</button>
-          </div>
-        )}
+              {status === 'taken' && <p className="text-sm text-red-600">Ese horario acaba de ocuparse. Elige otro.</p>}
+              {dateKey && (grouped.length === 0 ? <p className="text-sm text-slate-400">No hay horarios libres este día.</p> : grouped.map(([part, list]) => (
+                <div key={part} className="space-y-2"><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">{part}</p>
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                    {list.map(t => <button key={t} type="button" data-testid={`booking-slot-${t}`} data-on={slot === t} onClick={() => setSlot(t)} className="book-slot">{fmtT(t)}</button>)}
+                  </div></div>
+              )))}
+            </>)}
+          </section>
+
+          <section className="book-card space-y-3" data-locked={!slot}>
+            <h2 className="book-h"><b>3</b> Tus datos</h2>
+            {!slot ? <p className="text-sm text-slate-400">Elige día y hora para continuar.</p> : (<>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="book-f"><span>Nombre completo</span><input required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Como te gusta que te llamemos" /></label>
+                <label className="book-f"><span>WhatsApp</span><input required type="tel" inputMode="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="10 dígitos" /></label>
+              </div>
+              <label className="book-f"><span>Correo (opcional)</span><input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="para enviarte el recordatorio" /></label>
+              <label className="book-f"><span>Comentarios (opcional)</span><textarea rows={2} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="Alergias, dudas o lo que quieras contarnos" /></label>
+              {status === 'error' && <p className="text-sm text-red-600">No se pudo enviar. Inténtalo de nuevo.</p>}
+            </>)}
+          </section>
+        </div>
+
+        <aside className="book-summary lg:sticky lg:top-6">
+          <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-amber-700">Tu cita</p>
+          <dl className="space-y-3">
+            <div><dt>Tratamiento</dt><dd>{service ? service.name : <em>Sin elegir</em>}</dd></div>
+            <div><dt>Día</dt><dd className="first-letter:uppercase">{slot ? fmtD(slot) : dateKey ? fmtD(`${dateKey}T00:00`) : <em>Sin elegir</em>}</dd></div>
+            <div><dt>Hora</dt><dd>{slot ? `${fmtT(slot)} – ${fmtT(endIso)}` : <em>Sin elegir</em>}</dd></div>
+            <div><dt>Inversión</dt><dd>{service ? money0(service.price) : <em>—</em>}</dd></div>
+          </dl>
+          <button type="submit" form="book-form" disabled={status === 'sending' || !slot || !form.name || !form.phone} className="book-cta">
+            {status === 'sending' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarDays className="h-4 w-4" />} {status === 'sending' ? 'Enviando…' : 'Solicitar mi cita'}
+          </button>
+          <p className="text-[11px] leading-relaxed text-slate-400">Al solicitar, aceptas que te contactemos por WhatsApp para confirmar. Tus datos viajan cifrados.</p>
+        </aside>
       </form>
     </Shell>
   );
