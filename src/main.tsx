@@ -6,6 +6,7 @@ import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { initGlobalErrorHandling } from './errorHandler.ts';
 import { MobileUploadPage } from './MobileUploadPage.tsx';
 import { RoutinePortalPage, IntakeFormPage, BookingPage } from './PublicPages.tsx';
+import { LandingPage } from './LandingPage.tsx';
 
 // Initialize background error monitoring
 initGlobalErrorHandling();
@@ -22,6 +23,7 @@ const mobileUploadSide = urlParams.get('side') || '';
 const routineToken = urlParams.get('routine');
 const intakeToken = urlParams.get('intake');
 const bookToken = urlParams.get('book');
+const showLanding = urlParams.has('landing');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -34,6 +36,8 @@ createRoot(document.getElementById('root')!).render(
         <IntakeFormPage token={intakeToken} />
       ) : bookToken ? (
         <BookingPage token={bookToken} />
+      ) : showLanding ? (
+        <LandingPage />
       ) : (
         <App />
       )}
