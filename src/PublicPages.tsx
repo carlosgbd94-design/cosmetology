@@ -22,7 +22,7 @@ const NotFound = () => (
 
 // ───────────────────────── Portal de rutina ─────────────────────────
 export interface RoutineStepPublic { phase: string; product: string; brand: string; actives: string; how: string; freq: string }
-export interface RoutinePayload { clinic: string; name: string; am: RoutineStepPublic[]; pm: RoutineStepPublic[]; notes?: string; updatedAt: string }
+export interface RoutinePayload { clinic: string; name: string; am: RoutineStepPublic[]; pm: RoutineStepPublic[]; notes?: string; clinicPhone?: string; updatedAt: string }
 
 export function RoutinePortalPage({ token }: { token: string }) {
   const [data, setData] = useState<RoutinePayload | null | undefined>(undefined);
@@ -31,7 +31,18 @@ export function RoutinePortalPage({ token }: { token: string }) {
   const doneKey = `routine_done_${token}_${today}`;
   const [done, setDone] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem(doneKey) || '{}'); } catch (e) { return {}; } });
 
-  useEffect(() => { fetchPublicLink<RoutinePayload>(token, 'routine').then(d => setData(d)); }, [token]);
+  // Aviso de rutina nueva: si la cosmetóloga la actualizó desde la última visita, se muestra un aviso una vez.
+  const [isNew, setIsNew] = useState(false);
+  useEffect(() => {
+    fetchPublicLink<RoutinePayload>(token, 'routine').then(d => {
+      setData(d);
+      if (!d) return;
+      const seenKey = `routine_seen_${token}`;
+      const seen = localStorage.getItem(seenKey);
+      if (seen && seen !== d.updatedAt) setIsNew(true);
+      try { localStorage.setItem(seenKey, d.updatedAt); } catch (e) { /* sin storage */ }
+    });
+  }, [token]);
 
   const toggle = (k: string) => {
     const next = { ...done, [k]: !done[k] };
@@ -53,6 +64,7 @@ export function RoutinePortalPage({ token }: { token: string }) {
         <h1 className="font-outfit text-2xl font-bold" data-testid="portal-title">Tu rutina, {data.name}</h1>
         <p className="text-sm text-slate-500">Sigue los pasos en orden. Marca cada uno al terminar.</p>
       </div>
+      {isNew && <p data-testid="portal-new" className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-center text-sm font-semibold text-amber-700">✨ Tu cosmetóloga actualizó tu rutina. Revisa los pasos de hoy.</p>}
       <div className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1">
         {(['am', 'pm'] as const).map(t => (
           <button key={t} type="button" onClick={() => setTab(t)} className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition-all ${tab === t ? 'bg-white shadow text-amber-700' : 'text-slate-500'}`}>
@@ -76,6 +88,7 @@ export function RoutinePortalPage({ token }: { token: string }) {
                       {(s.brand || s.actives) && <p className="text-xs text-slate-400">{[s.brand, s.actives].filter(Boolean).join(' · ')}</p>}
                       {s.how && <p className="pt-1 text-sm text-slate-700">{s.how}</p>}
                       {s.freq && <p className="text-xs font-semibold text-slate-500">{s.freq}</p>}
+                      {data.clinicPhone && <a data-testid="portal-reorder" href={`https://wa.me/${data.clinicPhone.replace(/\D/g, '').length === 10 ? '52' : ''}${data.clinicPhone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola, quisiera reponer ${s.product}`)}`} target="_blank" rel="noopener noreferrer" className="inline-block pt-1 text-xs font-bold text-emerald-700 underline">Pedir de nuevo por WhatsApp</a>}
                     </div>
                     <button type="button" data-testid={`portal-done-${k}`} onClick={() => toggle(k)} aria-label="Marcar paso" className={`h-8 w-8 shrink-0 rounded-full border-2 flex items-center justify-center ${done[k] ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 text-transparent'}`}>
                       <CheckCircle2 className="h-5 w-5" />

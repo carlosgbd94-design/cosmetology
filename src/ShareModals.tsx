@@ -5,6 +5,7 @@ import { Copy, Link2, Loader2, MessageCircle, X } from 'lucide-react';
 import { Prescription } from './types';
 import { getLayerOrder, parseStringList } from './cosmetologyLogic';
 import { markSettingChanged } from './syncedSettings';
+import { LS } from './agenda';
 import { fetchPublicResponses, markPublicResponseConsumed, newToken, publicUrl, publishPublicLink } from './publicLinks';
 import { RoutinePayload, RoutineStepPublic, IntakeAnswers } from './PublicPages';
 
@@ -84,17 +85,29 @@ export function RoutineShareModal({ onClose, payload, patientKey, phone }: { onC
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const [adherence, setAdherence] = useState<{ date: string; amDone: number; amTotal: number; pmDone: number; pmTotal: number }[]>([]);
+  // WhatsApp de la clínica: habilita "Pedir de nuevo" (recompra) en cada producto del portal.
+  const [clinicPhone, setClinicPhone] = useState(() => localStorage.getItem(LS.clinicProfile) || '');
   useEffect(() => {
     const token = routineTokenFor(patientKey);
-    publishPublicLink('routine', payload, token)
-      .then(() => setUrl(publicUrl('routine', token)))
-      .catch(e => setError(String(e?.message || e)));
+    const h = setTimeout(() => {
+      publishPublicLink('routine', { ...payload, clinicPhone: clinicPhone.trim() || undefined }, token)
+        .then(() => setUrl(publicUrl('routine', token)))
+        .catch(e => setError(String(e?.message || e)));
+    }, 300);
+    return () => clearTimeout(h);
+  }, [clinicPhone]);
+  useEffect(() => {
+    const token = routineTokenFor(patientKey);
     fetchPublicResponses(token, 'adherence', true).then(r => setAdherence(r.map(x => x.data).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7)));
   }, []);
   return (
     <Overlay title="Enlace de la rutina para la clienta" onClose={onClose}>
       <p className="text-xs text-slate-500 dark:text-luxe-300">Ella abre su rutina desde el celular, sin instalar nada. Si cambias la rutina y vuelves a abrir este panel, el mismo enlace se actualiza.</p>
       {error ? <p className="text-sm text-red-600">No se pudo publicar: {error}</p> : !url ? <Loader2 className="w-6 h-6 animate-spin text-amber-500" /> : <LinkBox url={url} phone={phone} whatsappText={`Hola ${payload.name}, aquí está tu rutina de cuidado:`} />}
+      <label className="block space-y-1">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">WhatsApp de la clínica (para que pida productos de nuevo)</span>
+        <input data-testid="clinic-phone" type="tel" value={clinicPhone} onChange={e => { setClinicPhone(e.target.value); try { localStorage.setItem(LS.clinicProfile, e.target.value); } catch (err) { /* sin storage */ } }} placeholder="10 dígitos" className="smart-input w-full text-xs py-2 px-3" />
+      </label>
       {adherence.length > 0 && (
         <div className="space-y-1" data-testid="adherence-list">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Apego de los últimos días</p>

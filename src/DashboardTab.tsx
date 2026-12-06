@@ -3,6 +3,7 @@ import { AlertTriangle, CalendarClock, Cake, Users, Wallet, Inbox } from 'lucide
 import { ACTIVE_STATUSES, Appointment, LS, Payment, STATUS_LABEL, Service, money, parseLocal, toDateKey } from './agenda';
 import { apptBalance } from './FinanceTab';
 import { fetchPublicResponses } from './publicLinks';
+import { RoutineAdherenceCard } from './AdherenceCard';
 import type { ClientRef } from './AgendaTab';
 import type { Product } from './types';
 
@@ -54,6 +55,7 @@ export function DashboardTab({ clients, appointments, services, payments, produc
             <p className="mb-3 font-outfit text-sm font-bold text-slate-800 dark:text-white">Tendencia de ingresos</p>
             <div className="flex h-28 items-end gap-2">{trend.map(t => <div key={t.label} className="flex flex-1 flex-col items-center gap-1"><div className="w-full rounded-t-lg bg-gradient-to-t from-amber-500 to-amber-300" style={{ height: `${Math.max(4, (t.total / max) * 100)}%` }} title={money(t.total)} /><span className="text-[10px] uppercase text-slate-400">{t.label}</span></div>)}</div>
           </div>
+          <RoutineAdherenceCard clients={clients} />
           <div className="liquid-glass rounded-3xl p-5 space-y-2" data-testid="todo-list">
             <p className="font-outfit text-sm font-bold text-slate-800 dark:text-white">Pendientes</p>
             {requests > 0 && <button type="button" onClick={() => onGo('agenda')} className="flex w-full items-center gap-2 rounded-xl bg-amber-50 p-2.5 text-left text-xs font-semibold text-amber-700"><Inbox className="w-4 h-4" />{requests} solicitud(es) de reserva por confirmar</button>}
