@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
-import { Copy, Link2, Loader2, MessageCircle, X } from 'lucide-react';
+import { WhatsAppButton } from './ContactActions';
+import { Copy, Link2, Loader2, X } from 'lucide-react';
 import { Prescription } from './types';
 import { getLayerOrder, parseStringList } from './cosmetologyLogic';
 import { markSettingChanged } from './syncedSettings';
@@ -44,7 +45,7 @@ function LinkBox({ url, whatsappText, phone }: { url: string; whatsappText: stri
       </div>
       <div className="flex items-center gap-4">
         {qr && <img src={qr} alt="QR del enlace" className="w-28 h-28 rounded-xl border border-slate-200" />}
-        <a href={wa} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white"><MessageCircle className="w-4 h-4" /> Enviar por WhatsApp</a>
+        <WhatsAppButton href={wa} label="Enviar por WhatsApp" />
       </div>
     </div>
   );

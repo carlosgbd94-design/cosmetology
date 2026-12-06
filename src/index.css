@@ -555,3 +555,26 @@ details[open] > summary::after { transform: rotate(225deg) translate(-2px, -2px)
 details::details-content { block-size: 0; overflow: hidden; transition: block-size 0.45s var(--ease-spring), content-visibility 0.45s allow-discrete; }
 details[open]::details-content { block-size: auto; }
 html, body { overflow-x: clip; max-width: 100%; }
+
+/* WhatsApp (verde oficial) y menú de correo */
+.wa-btn {
+  display: inline-flex; align-items: center; gap: 0.4rem; height: 2rem; padding: 0 0.85rem; border-radius: 999px;
+  font: 700 0.6875rem/1 'Sora', 'Urbanist', sans-serif; letter-spacing: 0.02em; color: #fff !important;
+  background: linear-gradient(160deg, #2BD96B, #128C7E);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 10px 20px -12px rgba(18, 140, 126, 0.9);
+  transition: transform 0.3s var(--ease-spring), box-shadow 0.3s var(--ease-spring), filter 0.2s ease;
+}
+.wa-btn:hover { transform: translate3d(0, -1px, 0); filter: brightness(1.06); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4) inset, 0 14px 24px -12px rgba(18, 140, 126, 0.95); }
+.mail-btn {
+  display: inline-flex; align-items: center; gap: 0.4rem; height: 2rem; padding: 0 0.8rem; border-radius: 999px;
+  font: 700 0.6875rem/1 'Sora', 'Urbanist', sans-serif; letter-spacing: 0.02em; color: #7F4A31;
+  background: rgba(196, 139, 106, 0.12); border: 1px solid rgba(196, 139, 106, 0.45);
+  transition: background-color 0.25s ease, transform 0.3s var(--ease-spring);
+}
+.mail-btn:hover { background: rgba(196, 139, 106, 0.24); }
+.dark .mail-btn { color: #F1CDB6; }
+.mail-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 13.5rem; padding: 0.35rem; border-radius: 16px; display: grid; gap: 2px; transform-origin: top right; animation: pop-in 0.38s var(--spring) both; }
+.mail-menu > a, .mail-menu > button { display: flex; align-items: center; gap: 0.5rem; text-align: left; padding: 0.55rem 0.7rem; border-radius: 10px; font-size: 0.75rem; font-weight: 600; color: #2B2524; }
+.dark .mail-menu > a, .dark .mail-menu > button { color: #EDE6DF; }
+.mail-menu > a:hover, .mail-menu > button:hover { background: rgba(196, 139, 106, 0.16); }
+.mail-menu-up { top: auto; bottom: calc(100% + 6px); transform-origin: bottom right; }

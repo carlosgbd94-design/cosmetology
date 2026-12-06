@@ -1,8 +1,9 @@
 import { GlassPillTabs } from './GlassPillTabs';
+import { WhatsAppButton, MailMenu } from './ContactActions';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
-import { CalendarDays, ChevronLeft, ChevronRight, Copy, MessageCircle, Plus, Trash2, X } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Copy, Plus, Trash2, X } from 'lucide-react';
 import {
   ACTIVE_STATUSES, Appointment, ApptStatus, Availability, DEFAULT_AVAILABILITY, DEFAULT_SERVICES, LS, STATUS_LABEL, Service,
   addMinutes, parseLocal, readAvailability, saveList, toDateKey, toLocalIso, uid
@@ -218,8 +219,8 @@ export function RemindersPanel({ clinic, clients, appointments, setAppointments 
           <div key={a.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-white/10 p-2.5 text-xs">
             <div><p className="font-bold text-slate-800 dark:text-white">{a.clientName}</p><p className="text-slate-500">{fmtDay(a.start)} · {fmtTime(a.start)}{a.reminderSentAt ? ' · ✓ recordatorio enviado' : ''}</p></div>
             <div className="flex gap-1.5 shrink-0">
-              <a href={waLink(a.phone || '', msg)} onClick={() => sent(a.id)} target="_blank" rel="noopener noreferrer" data-testid="remind-wa" className="rounded-lg bg-emerald-600 px-2.5 py-1.5 font-bold text-white"><MessageCircle className="inline w-3.5 h-3.5" /></a>
-              {a.email && <a href={`mailto:${a.email}?subject=${encodeURIComponent('Recordatorio de tu cita')}&body=${encodeURIComponent(msg)}`} onClick={() => sent(a.id)} className="rounded-lg border border-slate-300 px-2.5 py-1.5 font-bold text-slate-600">Correo</a>}
+              <WhatsAppButton href={waLink(a.phone || '', msg)} onClick={() => sent(a.id)} testid="remind-wa" />
+              {a.email && <MailMenu to={a.email} subject="Recordatorio de tu cita" body={msg} onUsed={() => sent(a.id)} />}
             </div>
           </div>
         );
@@ -227,7 +228,7 @@ export function RemindersPanel({ clinic, clients, appointments, setAppointments 
       <p className={lab}>Cumpleaños de hoy ({birthdays.length})</p>
       {birthdays.map(c => (
         <div key={c.id} className="flex items-center justify-between rounded-xl border border-slate-200 p-2.5 text-xs"><span className="font-bold">{c.name}</span>
-          <a href={waLink(c.phone, `¡Feliz cumpleaños ${c.name.split(' ')[0]}! 🎂 De parte de todo el equipo de ${clinic}, te deseamos un día increíble.`)} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-emerald-600 px-2.5 py-1.5 font-bold text-white">Felicitar</a></div>
+          <WhatsAppButton href={waLink(c.phone, `¡Feliz cumpleaños ${c.name.split(' ')[0]}! 🎂 De parte de todo el equipo de ${clinic}, te deseamos un día increíble.`)} label="Felicitar" /></div>
       ))}
       {birthdays.length === 0 && <p className="text-xs text-slate-400">Nadie cumple años hoy.</p>}
     </div>
