@@ -27,7 +27,7 @@ import { sendManualReport } from './errorHandler';
 import { LAYERING_CATEGORIES, getLayerOrder, analyzePrescriptionSafety, generateSuggestedHomeRoutine, parseStringList, parseAllergyList, findAllergyConflicts, getDefaultDosageInstructions, getDefaultApplicationFrequency } from './cosmetologyLogic';
 import { BeforeAfterSlider, parseImageList, serializeImageList } from './BeforeAfterSlider';
 import { isTouchPrimaryDevice, getOrCreateDeviceId } from './deviceUtils';
-import { withSystemWrites } from './account';
+import { withSystemWrites, startCheckout, openBillingPortal, refreshAccount } from './account';
 import { PlansPanel } from './PlansPanel';
 import { hasFeature, FEATURE_MIN_PLAN, FEATURE_LABEL, planById, type Feature } from './plans';
 import { LANDING_CONFIG } from './LandingPage';
@@ -569,7 +569,34 @@ export default function App() {
   const [devCodeHint, setDevCodeHint] = useState('');
   const [account, setAccount] = useState<AccountInfo | null>(() => getStoredAccount());
   const [showPlans, setShowPlans] = useState(false);
+  const [payBusy, setPayBusy] = useState(false);
   const [upgradeFeature, setUpgradeFeature] = useState<Feature | null>(null);
+  const manageBilling = async () => {
+    const token = localStorage.getItem('dermatique_license_token') || '';
+    try { const r = await openBillingPortal(token); if (r.ok && r.url) window.location.href = r.url; else showToastMsg('No se pudo abrir el portal de pagos.', 'error'); }
+    catch (e) { showToastMsg('Sin conexión con el servidor de pagos.', 'error'); }
+  };
+  // Al volver de Stripe (?billing=success) el webhook puede tardar unos segundos: se consulta varias veces.
+  useEffect(() => {
+    if (!isLogged) return;
+    const qs = new URLSearchParams(window.location.search);
+    const b = qs.get('billing');
+    if (!b) return;
+    qs.delete('billing');
+    window.history.replaceState({}, '', window.location.pathname + (qs.toString() ? `?${qs}` : ''));
+    if (b === 'cancel') { showToastMsg('Pago cancelado. No se te cobró nada.', 'info'); return; }
+    showToastMsg('Confirmando tu pago...', 'info');
+    let tries = 0;
+    const tick = async () => {
+      tries++;
+      try {
+        const a = await refreshAccount(localStorage.getItem('dermatique_license_token') || '', getOrCreateDeviceId());
+        if (a && a.status === 'active') { showToastMsg(`¡Listo! Tu plan ${planById(a.plan).name} está activo.`, 'success'); return; }
+      } catch (e) { /* reintenta */ }
+      if (tries < 8) setTimeout(tick, 3000); else showToastMsg('Tu pago está en proceso. Si pagaste en OXXO, se activa al confirmarse.', 'info');
+    };
+    tick();
+  }, [isLogged]);
   const openPlans = (f?: Feature) => { setUpgradeFeature(f || null); setShowPlans(true); };
   const tabFeature = (t: string): Feature | null => (t === 'agenda' || t === 'finanzas' || t === 'dashboard') ? t : null;
   const lockedFeature = (t: string): Feature | null => { const f = tabFeature(t); return f && !hasFeature(f, account) ? f : null; };
@@ -4925,6 +4952,7 @@ export default function App() {
           <div data-testid="account-banner" className={`w-full px-4 py-2 text-xs font-semibold flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center ${ro ? 'bg-red-500/15 text-red-700 dark:text-red-300' : 'bg-amber-100/80 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200'}`}>
             <span>{ro ? 'Modo solo lectura: tu prueba terminó. Puedes ver y exportar tus datos, pero no editar.' : account.status === 'trial' ? `Prueba gratuita: ${left === 1 ? 'queda 1 día' : `quedan ${left} días`} con todas las funciones.` : `Tu plan vence en ${left} día${left === 1 ? '' : 's'}.`}</span>
             <button type="button" onClick={() => openPlans()} className="underline underline-offset-2 font-bold">Ver planes</button>
+            {account.hasBilling && <button type="button" onClick={manageBilling} className="underline underline-offset-2 font-bold">Administrar pagos</button>}
           </div>
         );
       })()}
@@ -4940,13 +4968,22 @@ export default function App() {
               <button type="button" onClick={() => setShowPlans(false)} aria-label="Cerrar" className="text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
             </div>
             <PlansPanel
+              busy={payBusy}
               currentPlan={account?.status === 'active' ? account.plan : undefined}
               highlight={upgradeFeature ? FEATURE_MIN_PLAN[upgradeFeature] : undefined}
-              onChoose={(plan, months, total) => {
-                const msg = `Hola, quiero el plan ${planById(plan).name} por ${months} ${months === 1 ? 'mes' : 'meses'} ($${total} MXN)${account ? ` para mi cuenta ${account.email}` : ''}.`;
-                const wa = LANDING_CONFIG.whatsapp.replace(/\D/g, '');
-                if (wa) window.open(`https://wa.me/${wa.length === 10 ? '52' + wa : wa}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
-                else showToastMsg('El pago en línea estará disponible muy pronto. Escríbenos y activamos tu plan manualmente.', 'info');
+              onChoose={async (plan, months, total) => {
+                const token = localStorage.getItem('dermatique_license_token') || '';
+                if (account && token) {
+                  try {
+                    setPayBusy(true);
+                    const r = await startCheckout(token, plan, months);
+                    if (r.ok && r.url) { window.location.href = r.url; return; }
+                    showToastMsg(r.error === 'stripe_not_configured' || r.error === 'app_url_not_configured' ? 'El pago en línea aún no está disponible. Escríbenos y activamos tu plan manualmente.' : 'No se pudo abrir el pago. Inténtalo de nuevo.', 'error');
+                  } catch (e) { showToastMsg('Sin conexión con el servidor de pagos.', 'error'); }
+                  finally { setPayBusy(false); }
+                  return;
+                }
+                showToastMsg('Para pagar, entra con tu correo (cuenta). Las claves de licencia anteriores no necesitan plan.', 'info');
               }}
             />
           </div>

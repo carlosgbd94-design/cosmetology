@@ -17,6 +17,8 @@ export interface AccountInfo {
   readOnly: boolean;
   locked: boolean;
   maxDevices: number;
+  hasBilling?: boolean;
+  canceled?: boolean;
 }
 
 type Listener = () => void;
@@ -94,3 +96,20 @@ export interface VerifyResult {
 }
 export const verifyLoginCode = (email: string, code: string, deviceId: string) =>
   post<VerifyResult>('/account/verify', { email, code, deviceId });
+
+const returnUrl = () => `${window.location.origin}${(import.meta as any).env?.BASE_URL || '/'}`;
+
+/** Crea la sesión de pago de Stripe y devuelve su URL (el precio lo calcula el servidor). */
+export const startCheckout = (licenseKey: string, plan: string, months: number) =>
+  post<{ ok: boolean; url?: string; error?: string }>('/billing/checkout', { licenseKey, plan, months, returnUrl: returnUrl() });
+
+/** Portal de Stripe: cambiar tarjeta, cancelar, recibos. */
+export const openBillingPortal = (licenseKey: string) =>
+  post<{ ok: boolean; url?: string; error?: string }>('/billing/portal', { licenseKey, returnUrl: returnUrl() });
+
+/** Vuelve a pedir el estado de la cuenta al servidor y lo guarda. */
+export async function refreshAccount(licenseKey: string, deviceId: string): Promise<AccountInfo | null> {
+  const r = await post<{ valid?: boolean; account?: AccountInfo }>('/validate', { licenseKey, deviceId });
+  if (r.account) storeAccount(r.account);
+  return r.account || null;
+}

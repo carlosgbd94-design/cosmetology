@@ -26,6 +26,15 @@ export default {
       if (url.pathname === '/account/verify') {
         return await handleVerifyCode(request, env, corsHeaders);
       }
+      if (url.pathname === '/billing/checkout') {
+        return await handleCheckout(request, env, corsHeaders);
+      }
+      if (url.pathname === '/billing/portal') {
+        return await handlePortal(request, env, corsHeaders);
+      }
+      if (url.pathname === '/stripe/webhook') {
+        return await handleStripeWebhook(request, env, corsHeaders);
+      }
       // /validate y la raíz "/" hacen lo mismo, para no romper al cliente actual
       return await handleValidate(request, env, corsHeaders);
     } catch (e) {
@@ -134,9 +143,7 @@ async function handleValidate(request, env, corsHeaders) {
   // Las licencias antiguas (PayPal / clave) no tienen cuenta: acceso completo, sin cambios.
   let account = null;
   try { account = await accountForLicense(env, key); } catch (e) { /* tabla aún no existe: licencia heredada */ }
-  if (account && account.locked) {
-    return new Response(JSON.stringify({ valid: false, reason: 'account_locked', account }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-  }
+  // Cuenta "locked" (prueba + gracia terminadas): sigue entrando en SOLO LECTURA para poder ver sus datos y pagar.
 
   const deviceCheck = await registerDevice(env, key, deviceId, account ? account.maxDevices : MAX_DEVICES_PER_LICENSE);
   const devices = deviceCheck.used != null ? { used: deviceCheck.used, max: deviceCheck.max } : undefined;
@@ -299,7 +306,9 @@ export function computeAccess(acc, now = Date.now()) {
     daysLeft: status === 'trial' || status === 'active' ? Math.max(0, Math.ceil((endsAt - now) / DAY_MS)) : 0,
     readOnly: status === 'read_only',
     locked: status === 'locked',
-    maxDevices: (PLAN_LIMITS[acc.plan] || PLAN_LIMITS.pro).maxDevices
+    maxDevices: (PLAN_LIMITS[acc.plan] || PLAN_LIMITS.pro).maxDevices,
+    hasBilling: !!acc.stripe_customer_id,
+    canceled: !!acc.canceled_at
   };
 }
 
@@ -385,10 +394,181 @@ async function handleVerifyCode(request, env, corsHeaders) {
   }
 
   const access = computeAccess(acc);
-  if (access.locked) return json({ ok: false, error: 'account_locked', account: access }, corsHeaders, 402);
 
   const deviceCheck = await registerDevice(env, acc.license_key, deviceId, access.maxDevices);
   if (!deviceCheck.ok) return json({ ok: false, error: 'device_limit', devices: { used: deviceCheck.used, max: deviceCheck.max } }, corsHeaders, 403);
   const devices = deviceCheck.used != null ? { used: deviceCheck.used, max: deviceCheck.max } : undefined;
   return json({ ok: true, isNew, trialDenied, licenseKey: acc.license_key, account: access, devices }, corsHeaders);
+}
+
+
+// ═════════════════════ Cobros con Stripe (Checkout, webhook y portal) ═════════════════════
+// Secretos del Worker (nunca en el cliente): STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET. Variable: APP_URL
+// (dirección pública de la app, a la que regresa Stripe). El precio SIEMPRE se calcula aquí; lo que mande
+// el navegador solo elige plan y periodo. Debe coincidir con src/plans.ts.
+const PLAN_PRICES = { esencial: 149, pro: 299, clinica: 599 }; // MXN / mes
+const PERIOD_DISCOUNT = { 1: 0, 3: 0.08, 6: 0.15, 12: 0.22 };
+const PLAN_NAMES = { esencial: 'Esencial', pro: 'Pro', clinica: 'Clínica' };
+const SUB_GRACE_DAYS = 2; // margen para reintentos de cobro de la suscripción
+
+const priceTotal = (plan, months) => Math.round(PLAN_PRICES[plan] * months * (1 - PERIOD_DISCOUNT[months]));
+
+function stripeBase(env) { return env.STRIPE_API_BASE || 'https://api.stripe.com'; }
+
+// Stripe usa formularios con corchetes: a[b][0][c]=valor
+function flattenParams(obj, prefix, out) {
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === undefined || v === null) continue;
+    const key = prefix ? `${prefix}[${k}]` : k;
+    if (typeof v === 'object') flattenParams(v, key, out); else out.push([key, String(v)]);
+  }
+  return out;
+}
+
+async function stripeApi(env, path, params) {
+  if (!env.STRIPE_SECRET_KEY) throw new Error('stripe_not_configured');
+  const body = new URLSearchParams(flattenParams(params, '', []));
+  const resp = await fetch(`${stripeBase(env)}${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body
+  });
+  const data = await resp.json();
+  if (!resp.ok) throw new Error('stripe: ' + ((data && data.error && data.error.message) || resp.status));
+  return data;
+}
+
+function safeReturnUrl(env, requested, suffix) {
+  const base = env.APP_URL || '';
+  let u = base;
+  try {
+    const r = new URL(String(requested || ''));
+    const local = r.hostname === 'localhost' || r.hostname === '127.0.0.1';
+    if ((base && String(requested).startsWith(base)) || (!base && local) || (local && env.ALLOW_LOCAL_RETURN === '1')) u = r.origin + r.pathname;
+  } catch (e) { /* usa APP_URL */ }
+  if (!u) throw new Error('app_url_not_configured');
+  return u + suffix;
+}
+
+async function rawAccountByKey(env, licenseKey) {
+  const rows = await tursoQuery(env, `SELECT * FROM accounts WHERE license_key = ?`, [String(licenseKey || '').trim().toUpperCase()]);
+  return rows[0] || null;
+}
+
+async function handleCheckout(request, env, corsHeaders) {
+  let body; try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'invalid_body' }, corsHeaders, 400); }
+  const plan = String(body.plan || ''); const months = Number(body.months);
+  if (!PLAN_PRICES[plan] || !(months in PERIOD_DISCOUNT)) return json({ ok: false, error: 'invalid_plan' }, corsHeaders, 400);
+  await ensureAccountTables(env);
+  const acc = await rawAccountByKey(env, body.licenseKey);
+  if (!acc) return json({ ok: false, error: 'no_account' }, corsHeaders, 404);
+
+  const total = priceTotal(plan, months);
+  const label = months === 1 ? `Plan ${PLAN_NAMES[plan]} — mensual` : `Plan ${PLAN_NAMES[plan]} — ${months} meses`;
+  const meta = { account_id: acc.id, plan, months: String(months) };
+  const price_data = { currency: 'mxn', unit_amount: total * 100, product_data: { name: label } };
+  const params = {
+    mode: months === 1 ? 'subscription' : 'payment',
+    locale: 'es',
+    client_reference_id: acc.id,
+    success_url: safeReturnUrl(env, body.returnUrl, '?billing=success'),
+    cancel_url: safeReturnUrl(env, body.returnUrl, '?billing=cancel'),
+    line_items: [{ quantity: 1, price_data }],
+    metadata: meta
+  };
+  if (acc.stripe_customer_id) params.customer = acc.stripe_customer_id; else params.customer_email = acc.email;
+  if (months === 1) {
+    price_data.recurring = { interval: 'month' };
+    params.subscription_data = { metadata: meta };
+    params.payment_method_types = ['card'];
+  } else {
+    params.payment_method_types = ['card', 'oxxo'];
+    params.payment_intent_data = { metadata: meta };
+    if (!acc.stripe_customer_id) params.customer_creation = 'always';
+  }
+  const session = await stripeApi(env, '/v1/checkout/sessions', params);
+  return json({ ok: true, url: session.url, total }, corsHeaders);
+}
+
+async function handlePortal(request, env, corsHeaders) {
+  let body; try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'invalid_body' }, corsHeaders, 400); }
+  await ensureAccountTables(env);
+  const acc = await rawAccountByKey(env, body.licenseKey);
+  if (!acc || !acc.stripe_customer_id) return json({ ok: false, error: 'no_billing' }, corsHeaders, 404);
+  const session = await stripeApi(env, '/v1/billing_portal/sessions', {
+    customer: acc.stripe_customer_id, return_url: safeReturnUrl(env, body.returnUrl, '')
+  });
+  return json({ ok: true, url: session.url }, corsHeaders);
+}
+
+// Firma del webhook: HMAC-SHA256 de "t.cuerpo" con el secreto; tolerancia de 5 minutos.
+export async function verifyStripeSignature(rawBody, header, secret, now = Date.now()) {
+  if (!header || !secret) return false;
+  const parts = Object.fromEntries(header.split(',').map(p => { const i = p.indexOf('='); return [p.slice(0, i), p.slice(i + 1)]; }));
+  const t = Number(parts.t); const sig = parts.v1;
+  if (!t || !sig || Math.abs(now / 1000 - t) > 300) return false;
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${t}.${rawBody}`));
+  const expected = Array.from(new Uint8Array(mac)).map(b => b.toString(16).padStart(2, '0')).join('');
+  if (expected.length !== sig.length) return false;
+  let diff = 0; for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ sig.charCodeAt(i);
+  return diff === 0;
+}
+
+function addMonths(fromMs, months) { const d = new Date(fromMs); d.setUTCMonth(d.getUTCMonth() + months); return d.getTime(); }
+
+async function grantPrepaid(env, accountId, plan, months, customerId) {
+  const rows = await tursoQuery(env, `SELECT paid_until FROM accounts WHERE id = ?`, [accountId]);
+  if (!rows.length || !PLAN_PRICES[plan] || !(months in PERIOD_DISCOUNT)) return;
+  const base = Math.max(Date.now(), rows[0].paid_until ? Date.parse(rows[0].paid_until) : 0); // suma sobre lo ya pagado
+  await tursoQuery(env, `UPDATE accounts SET plan = ?, paid_until = ?, canceled_at = NULL, stripe_customer_id = COALESCE(?, stripe_customer_id) WHERE id = ?`,
+    [plan, new Date(addMonths(base, months)).toISOString(), customerId || null, accountId]);
+}
+
+async function handleStripeWebhook(request, env, corsHeaders) {
+  const raw = await request.text();
+  if (!(await verifyStripeSignature(raw, request.headers.get('Stripe-Signature'), env.STRIPE_WEBHOOK_SECRET))) {
+    return json({ ok: false, error: 'bad_signature' }, corsHeaders, 400);
+  }
+  const event = JSON.parse(raw);
+  await ensureAccountTables(env);
+  await tursoQuery(env, `CREATE TABLE IF NOT EXISTS stripe_events (id TEXT PRIMARY KEY, created_at TEXT NOT NULL)`);
+  const seen = await tursoQuery(env, `SELECT id FROM stripe_events WHERE id = ?`, [event.id]);
+  if (seen.length) return json({ ok: true, duplicate: true }, corsHeaders);
+
+  const obj = event.data && event.data.object ? event.data.object : {};
+  switch (event.type) {
+    case 'checkout.session.completed':
+    case 'checkout.session.async_payment_succeeded': {
+      const meta = obj.metadata || {};
+      const accountId = obj.client_reference_id || meta.account_id;
+      if (!accountId) break;
+      if (obj.customer) await tursoQuery(env, `UPDATE accounts SET stripe_customer_id = ? WHERE id = ?`, [obj.customer, accountId]);
+      // Pago único (3/6/12 meses): solo cuando el dinero ya entró (OXXO llega después como async_payment_succeeded).
+      if (obj.mode === 'payment' && obj.payment_status === 'paid') await grantPrepaid(env, accountId, meta.plan, Number(meta.months), obj.customer);
+      // Suscripción: el acceso lo da invoice.paid; aquí solo se fija el plan elegido.
+      if (obj.mode === 'subscription' && PLAN_PRICES[meta.plan]) await tursoQuery(env, `UPDATE accounts SET plan = ? WHERE id = ?`, [meta.plan, accountId]);
+      break;
+    }
+    case 'invoice.paid': {
+      if (!obj.customer) break;
+      const rows = await tursoQuery(env, `SELECT id, plan FROM accounts WHERE stripe_customer_id = ?`, [obj.customer]);
+      if (!rows.length) break;
+      const line = obj.lines && obj.lines.data && obj.lines.data[0];
+      const periodEnd = line && line.period && line.period.end ? line.period.end * 1000 : 0;
+      if (!periodEnd) break;
+      const sub = (obj.subscription_details || (obj.parent && obj.parent.subscription_details) || {}).metadata || {};
+      const plan = PLAN_PRICES[sub.plan] ? sub.plan : rows[0].plan;
+      await tursoQuery(env, `UPDATE accounts SET plan = ?, paid_until = ?, canceled_at = NULL WHERE id = ?`,
+        [plan, new Date(periodEnd + SUB_GRACE_DAYS * DAY_MS).toISOString(), rows[0].id]);
+      break;
+    }
+    case 'customer.subscription.deleted': {
+      if (obj.customer) await tursoQuery(env, `UPDATE accounts SET canceled_at = ? WHERE stripe_customer_id = ?`, [new Date().toISOString(), obj.customer]);
+      break;
+    }
+    default: break;
+  }
+  await tursoQuery(env, `INSERT OR IGNORE INTO stripe_events (id, created_at) VALUES (?, ?)`, [event.id, new Date().toISOString()]);
+  return json({ ok: true }, corsHeaders);
 }

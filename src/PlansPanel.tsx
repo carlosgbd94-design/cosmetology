@@ -4,8 +4,8 @@ import { PLANS, PERIODS, totalFor, perMonth, fmtMXN, type PlanId } from './plans
 
 // Selector de planes (modal de la app y landing). El cobro en línea llega con Stripe: mientras tanto,
 // `onChoose` decide qué pasa (p. ej. abrir WhatsApp). Sin `onChoose`, la tarjeta es solo informativa.
-export function PlansPanel({ highlight, currentPlan, onChoose }: {
-  highlight?: PlanId; currentPlan?: PlanId;
+export function PlansPanel({ highlight, currentPlan, onChoose, busy }: {
+  highlight?: PlanId; currentPlan?: PlanId; busy?: boolean;
   onChoose?: (plan: PlanId, months: number, total: number) => void;
 }) {
   const [months, setMonths] = useState<1 | 3 | 6 | 12>(12);
@@ -39,8 +39,8 @@ export function PlansPanel({ highlight, currentPlan, onChoose }: {
                 {pl.highlights.map(h => <li key={h} className="flex gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" /><span>{h}</span></li>)}
               </ul>
               {onChoose ? (
-                <button type="button" disabled={isCur} onClick={() => onChoose(pl.id, months, total)} className="w-full py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-white hover:brightness-125 disabled:opacity-50">
-                  {isCur ? 'Tu plan actual' : `Elegir ${pl.name}`}
+                <button type="button" disabled={isCur || busy} onClick={() => onChoose(pl.id, months, total)} className="w-full py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-white hover:brightness-125 disabled:opacity-50">
+                  {isCur ? 'Tu plan actual' : busy ? 'Abriendo pago...' : `Elegir ${pl.name}`}
                 </button>
               ) : null}
             </div>
