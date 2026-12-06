@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import { Patient, Anamnesis, Product, Consultation, ConsultationStep, Prescription } from './types';
 import { encryptData } from './crypto';
+import { assertWritable } from './account';
 
 // Configuración de Turso: se toma exclusivamente de variables de entorno (nunca hardcodeada en el
 // código fuente). En local, defínelas en .env; en el despliegue, como secretos de GitHub Actions.
@@ -34,6 +35,15 @@ class LocalClinicalDB extends Dexie {
 }
 
 export const db = new LocalClinicalDB();
+
+// Modo solo lectura (prueba vencida): todas las escrituras locales pasan por estos ganchos.
+for (const t of [db.patients, db.anamnesis, db.products, db.consultations, db.consultation_steps, db.prescriptions] as Table<any, string>[]) {
+  t.hook('creating', () => { assertWritable(); });
+  t.hook('updating', () => { assertWritable(); });
+  t.hook('deleting', () => { assertWritable(); });
+}
+
+const isWriteSql = (sql: string) => /^\s*(insert|update|delete|replace|drop|alter)\b/i.test(sql);
 
 // --- Turso Hrana-over-HTTP Decoder & Encoder ---
 function encodeValue(v: any): any {
@@ -106,6 +116,7 @@ export function getTableName(baseName: string): string {
 }
 
 export async function executeQuery(sql: string, args: any[] = []): Promise<{ rows: any[]; lastInsertRowid: any }> {
+  if (isWriteSql(sql)) assertWritable();
   const hranaArgs = args.map(encodeValue);
   
   const response = await fetch(`${TURSO_URL}/v2/pipeline`, {
@@ -148,6 +159,7 @@ export async function executeQuery(sql: string, args: any[] = []): Promise<{ row
 }
 
 export async function executeBatch(statements: { sql: string; args?: any[] }[]): Promise<any> {
+  if (statements.some(st => isWriteSql(st.sql))) assertWritable();
   const requests = statements.map(stmt => ({
     type: "execute",
     stmt: {

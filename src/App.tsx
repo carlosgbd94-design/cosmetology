@@ -19,7 +19,7 @@ import { buildRoutinePayload } from './ShareModals';
 import Fuse from 'fuse.js';
 import Papa from 'papaparse';
 import { 
-  Activity, Award, Beaker, CheckCircle, ChevronDown, Clipboard, Clock, CloudDownload, 
+  Mail, Activity, Award, Beaker, CheckCircle, ChevronDown, Clipboard, Clock, CloudDownload, 
   Database, FileText, FileUp, FolderHeart, Info, Layers, Lock, Moon, Plus, Printer, 
   Save, Search, Sparkles, Sun, Trash2, User, UserCheck, Wand2, Bug, MessageSquare, X, Send, Edit, Pencil, Eye, AlertTriangle, Check, ShieldAlert, ShieldCheck, Calendar, Droplets, Key, CreditCard, Maximize2, GripVertical
 } from 'lucide-react';
@@ -27,6 +27,7 @@ import { sendManualReport } from './errorHandler';
 import { LAYERING_CATEGORIES, getLayerOrder, analyzePrescriptionSafety, generateSuggestedHomeRoutine, parseStringList, parseAllergyList, findAllergyConflicts, getDefaultDosageInstructions, getDefaultApplicationFrequency } from './cosmetologyLogic';
 import { BeforeAfterSlider, parseImageList, serializeImageList } from './BeforeAfterSlider';
 import { isTouchPrimaryDevice, getOrCreateDeviceId } from './deviceUtils';
+import { LICENSE_API, getStoredAccount, storeAccount, subscribeAccount, setReadOnlyNotifier, isReadOnly, daysLeftLocal, requestLoginCode, verifyLoginCode, type AccountInfo } from './account';
 
 // Correo de contacto por paciente (en BD solo se guarda su hash): mapa id -> correo, sincronizado como ajuste.
 const CONTACTS_LS = 'dermatique_patient_contacts';
@@ -558,6 +559,14 @@ export default function App() {
   const [licenseKeyInput, setLicenseKeyInput] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
+  const [loginMode, setLoginMode] = useState<'email' | 'code' | 'key'>('email');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginCode, setLoginCode] = useState('');
+  const [devCodeHint, setDevCodeHint] = useState('');
+  const [account, setAccount] = useState<AccountInfo | null>(() => getStoredAccount());
+  const [showPlans, setShowPlans] = useState(false);
+  useEffect(() => subscribeAccount(() => setAccount(getStoredAccount())), []);
+  useEffect(() => { setReadOnlyNotifier(msg => showToastMsg(msg, 'error')); return () => setReadOnlyNotifier(null); }, []);
   const [licenseDevices, setLicenseDevices] = useState<{ used: number; max: number } | null>(() => {
     try {
       const raw = localStorage.getItem('dermatique_license_devices');
@@ -1428,11 +1437,11 @@ export default function App() {
     if (!token || (!!MASTER_LICENSE_KEY && token === MASTER_LICENSE_KEY) || !navigator.onLine) return;
 
     const lastCheck = Number(localStorage.getItem('dermatique_license_last_check') || 0);
-    if (Date.now() - lastCheck < REVALIDATION_INTERVAL_MS) return;
+    if (Date.now() - lastCheck < (getStoredAccount() ? 12 * 60 * 60 * 1000 : REVALIDATION_INTERVAL_MS)) return;
 
     (async () => {
       try {
-        const resp = await fetch('https://dermatique-license-worker.carlosgbd94.workers.dev/validate', {
+        const resp = await fetch(`${LICENSE_API}/validate`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ licenseKey: token, deviceId: getOrCreateDeviceId() })
@@ -1445,7 +1454,9 @@ export default function App() {
 
         if (data.valid) {
           applyLicenseDevices(data.devices);
+          if (data.account) storeAccount(data.account);
         } else {
+          storeAccount(null);
           localStorage.removeItem('dermatique_license_token');
           localStorage.removeItem('dermatique_license_devices');
           setLicenseDevices(null);
@@ -1473,7 +1484,7 @@ export default function App() {
       // 1. Validar a través del Endpoint de Cloudflare Workers si hay conexión
       if (navigator.onLine) {
         try {
-          const cfWorkerUrl = 'https://dermatique-license-worker.carlosgbd94.workers.dev/validate';
+          const cfWorkerUrl = `${LICENSE_API}/validate`;
           const response = await fetch(cfWorkerUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1485,6 +1496,7 @@ export default function App() {
             if (data.valid) {
               localStorage.setItem('dermatique_license_token', cleanKey);
               applyLicenseDevices(data.devices);
+              storeAccount(data.account || null);
               setIsLogged(true);
               const quotaMsg = data.devices ? ` (${data.devices.used} de ${data.devices.max} dispositivos activados)` : '';
               showToastMsg(`Licencia activada con éxito en este dispositivo.${quotaMsg}`, 'success');
@@ -1494,6 +1506,10 @@ export default function App() {
             if (data.reason === 'device_limit') {
               deviceLimitReached = true;
             }
+            if (data.reason === 'account_locked') {
+              setLoginError('Tu cuenta está bloqueada: el periodo de solo lectura terminó. Activa un plan para recuperar el acceso.');
+              return;
+            }
           }
         } catch (apiErr) {
           console.warn('Cloudflare Worker fallback to cryptographic offline validation.', apiErr);
@@ -1501,7 +1517,7 @@ export default function App() {
       }
 
       if (deviceLimitReached) {
-        setLoginError('Esta licencia ya se activó en el máximo de 3 dispositivos permitidos. Contacta soporte si necesitas liberar un dispositivo.');
+        setLoginError('Esta licencia ya se activó en el máximo de dispositivos permitidos. Contacta soporte si necesitas liberar un dispositivo.');
         return;
       }
 
@@ -1526,7 +1542,53 @@ export default function App() {
     }
   };
 
+  const handleRequestCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(''); setLoginLoading(true);
+    try {
+      const r = await requestLoginCode(loginEmail.trim());
+      if (!r.ok) {
+        setLoginError(r.error === 'invalid_email' ? 'Escribe un correo válido.' : r.error === 'rate_limited' ? 'Pediste demasiados códigos. Espera un rato e inténtalo de nuevo.' : 'No se pudo enviar el código. Inténtalo en unos minutos.');
+        return;
+      }
+      setDevCodeHint(r.devCode || '');
+      setLoginCode('');
+      setLoginMode('code');
+    } catch (err) {
+      setLoginError('Sin conexión con el servidor. Revisa tu internet.');
+    } finally { setLoginLoading(false); }
+  };
+
+  const handleVerifyCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(''); setLoginLoading(true);
+    try {
+      const r = await verifyLoginCode(loginEmail.trim(), loginCode.trim(), getOrCreateDeviceId());
+      if (!r.ok || !r.licenseKey) {
+        const m: Record<string, string> = {
+          wrong_code: 'Código incorrecto.', code_expired: 'El código venció. Pide uno nuevo.',
+          too_many_attempts: 'Demasiados intentos. Pide un código nuevo.', device_limit: 'Tu plan ya alcanzó el máximo de dispositivos.',
+          account_locked: 'Tu cuenta está bloqueada. Activa un plan para recuperar el acceso.'
+        };
+        setLoginError(m[r.error || ''] || 'No se pudo verificar el código.');
+        return;
+      }
+      localStorage.setItem('dermatique_license_token', r.licenseKey);
+      localStorage.setItem('dermatique_license_last_check', Date.now().toString());
+      applyLicenseDevices(r.devices);
+      storeAccount(r.account || null);
+      setIsLogged(true);
+      if (r.isNew && r.trialDenied) showToastMsg('Cuenta creada. Este dispositivo ya usó una prueba gratuita, así que empiezas en modo solo lectura.', 'info');
+      else if (r.isNew) showToastMsg('¡Bienvenida! Tienes 7 días de prueba con todas las funciones.', 'success');
+      else showToastMsg('Sesión iniciada.', 'success');
+      bootstrapSystem();
+    } catch (err) {
+      setLoginError('Sin conexión con el servidor. Revisa tu internet.');
+    } finally { setLoginLoading(false); }
+  };
+
   const handleLogout = () => {
+    storeAccount(null);
     localStorage.removeItem('dermatique_license_token');
     localStorage.removeItem('dermatique_license_devices');
     localStorage.removeItem('dermatique_license_last_check');
@@ -4772,28 +4834,49 @@ export default function App() {
             </div>
           </div>
 
+          {loginMode === 'email' && (
+            <form onSubmit={handleRequestCode} className="space-y-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Tu correo</label>
+                <input type="email" data-testid="login-email" value={loginEmail} onChange={e => setLoginEmail(e.target.value)} placeholder="tucorreo@ejemplo.com" required autoComplete="email" className="smart-input w-full px-4 py-3 rounded-xl text-sm text-center" />
+              </div>
+              {loginError && <div className="text-xs text-red-400 font-semibold text-center bg-red-500/10 p-2.5 rounded-xl border border-red-500/20">{loginError}</div>}
+              <button type="submit" disabled={loginLoading} className="w-full bg-gradient-to-r from-amber-500 to-bronze-600 hover:brightness-110 text-white py-3.5 rounded-xl text-xs font-bold shadow-lg transition-all flex items-center justify-center gap-2">
+                <Mail className="w-4 h-4" />
+                <span>{loginLoading ? 'Enviando código...' : 'Continuar con mi correo'}</span>
+              </button>
+              <p className="text-[11px] text-slate-400 text-center leading-relaxed">Te enviamos un código de 6 dígitos. Si es tu primera vez, se crea tu cuenta con <b className="text-slate-200">7 días de prueba gratis</b>, sin tarjeta.</p>
+            </form>
+          )}
+          {loginMode === 'code' && (
+            <form onSubmit={handleVerifyCode} className="space-y-4">
+              <p className="text-xs text-slate-300 text-center">Escribe el código que enviamos a <b className="text-white">{loginEmail}</b></p>
+              <input type="text" inputMode="numeric" autoFocus data-testid="login-code" value={loginCode} onChange={e => setLoginCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))} placeholder="000000" required maxLength={6} className="smart-input w-full px-4 py-3 rounded-xl text-2xl font-mono tracking-[0.5em] text-center" />
+              {devCodeHint && <p className="text-[11px] text-amber-300 text-center">Modo desarrollo — código: <b>{devCodeHint}</b></p>}
+              {loginError && <div className="text-xs text-red-400 font-semibold text-center bg-red-500/10 p-2.5 rounded-xl border border-red-500/20">{loginError}</div>}
+              <button type="submit" disabled={loginLoading || loginCode.length !== 6} className="w-full bg-gradient-to-r from-amber-500 to-bronze-600 hover:brightness-110 disabled:opacity-60 text-white py-3.5 rounded-xl text-xs font-bold shadow-lg transition-all flex items-center justify-center gap-2">
+                <Key className="w-4 h-4" />
+                <span>{loginLoading ? 'Verificando...' : 'Entrar a la Estación'}</span>
+              </button>
+              <button type="button" onClick={() => { setLoginMode('email'); setLoginError(''); }} className="w-full text-[11px] text-slate-400 hover:text-white transition-colors">Usar otro correo / pedir otro código</button>
+            </form>
+          )}
+          {loginMode === 'key' && (
           <form onSubmit={handleLicenseSubmit} className="space-y-4">
             <div className="flex flex-col gap-1.5">
               <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Clave de Licencia Profesional</label>
-              <input
-                type="text"
-                value={licenseKeyInput}
-                onChange={e => setLicenseKeyInput(e.target.value.toUpperCase())}
-                placeholder="Ej: DERM-892A-4F91-XXXX"
-                required
-                className="smart-input w-full px-4 py-3 rounded-xl text-sm font-mono tracking-wider text-center uppercase"
-              />
+              <input type="text" value={licenseKeyInput} onChange={e => setLicenseKeyInput(e.target.value.toUpperCase())} placeholder="Ej: DERM-892A-4F91-XXXX" required className="smart-input w-full px-4 py-3 rounded-xl text-sm font-mono tracking-wider text-center uppercase" />
             </div>
-
-            {loginError && (
-              <div className="text-xs text-red-400 font-semibold text-center bg-red-500/10 p-2.5 rounded-xl border border-red-500/20">{loginError}</div>
-            )}
-
+            {loginError && <div className="text-xs text-red-400 font-semibold text-center bg-red-500/10 p-2.5 rounded-xl border border-red-500/20">{loginError}</div>}
             <button type="submit" disabled={loginLoading} className="w-full bg-gradient-to-r from-amber-500 to-bronze-600 hover:brightness-110 text-white py-3.5 rounded-xl text-xs font-bold shadow-lg transition-all flex items-center justify-center gap-2">
               <Key className="w-4 h-4" />
               <span>{loginLoading ? 'Validando Licencia...' : 'Activar y Entrar a la Estación'}</span>
             </button>
           </form>
+          )}
+          <button type="button" data-testid="login-toggle-key" onClick={() => { setLoginMode(loginMode === 'key' ? 'email' : 'key'); setLoginError(''); }} className="text-[11px] text-slate-400 hover:text-white underline underline-offset-2 text-center transition-colors">
+            {loginMode === 'key' ? 'Entrar con mi correo' : 'Tengo una clave de licencia'}
+          </button>
 
           <div className="border-t border-white/10 pt-4 text-center space-y-3 w-full" style={{ writingMode: 'horizontal-tb' }}>
             <p className="text-xs font-bold text-slate-200">Adquirir Licencia Profesional vía PayPal:</p>
@@ -4821,6 +4904,34 @@ export default function App() {
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+      )}
+
+      {/* Aviso de cuenta: prueba / solo lectura */}
+      {account && (() => {
+        const ro = isReadOnly();
+        const left = daysLeftLocal(account);
+        if (account.status === 'active' && !ro && left > 5) return null;
+        return (
+          <div data-testid="account-banner" className={`w-full px-4 py-2 text-xs font-semibold flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center ${ro ? 'bg-red-500/15 text-red-700 dark:text-red-300' : 'bg-amber-100/80 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200'}`}>
+            <span>{ro ? 'Modo solo lectura: tu prueba terminó. Puedes ver y exportar tus datos, pero no editar.' : account.status === 'trial' ? `Prueba gratuita: ${left === 1 ? 'queda 1 día' : `quedan ${left} días`} con todas las funciones.` : `Tu plan vence en ${left} día${left === 1 ? '' : 's'}.`}</span>
+            <button type="button" onClick={() => setShowPlans(true)} className="underline underline-offset-2 font-bold">Ver planes</button>
+          </div>
+        );
+      })()}
+
+      {showPlans && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={() => setShowPlans(false)}>
+          <div className="liquid-glass w-full max-w-md rounded-3xl p-6 space-y-4" onClick={e => e.stopPropagation()}>
+            <h3 className="font-outfit text-lg font-bold text-slate-800 dark:text-white">Planes</h3>
+            <ul className="text-sm text-slate-600 dark:text-luxe-200 space-y-1.5">
+              <li><b>Esencial</b> — 1 dispositivo, lo básico para tu consulta.</li>
+              <li><b>Pro</b> — 3 dispositivos, agenda, reservas en línea y recordatorios.</li>
+              <li><b>Clínica</b> — 6 dispositivos y asistentes con permisos.</li>
+            </ul>
+            <p className="text-xs text-slate-500 dark:text-luxe-300">El pago en línea estará disponible muy pronto. Mientras tanto, escríbenos y activamos tu plan manualmente; tus datos se conservan.</p>
+            <button type="button" onClick={() => setShowPlans(false)} className="w-full py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-white">Cerrar</button>
+          </div>
         </div>
       )}
 

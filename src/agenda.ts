@@ -1,3 +1,4 @@
+import { assertWritable } from './account';
 import { markSettingChanged } from './syncedSettings';
 
 // Modelo y almacenamiento de agenda, servicios, disponibilidad, pagos y paquetes. Viven en localStorage y se
@@ -89,6 +90,7 @@ export function readAvailability(): Availability {
   try { const v = JSON.parse(localStorage.getItem(LS.availability) || 'null'); return v && v.days ? v : DEFAULT_AVAILABILITY; } catch (e) { return DEFAULT_AVAILABILITY; }
 }
 export function saveList(key: string, syncKey: string, list: unknown) {
+  assertWritable();
   try { localStorage.setItem(key, JSON.stringify(list)); } catch (e) { /* sin espacio */ }
   markSettingChanged(syncKey);
 }
