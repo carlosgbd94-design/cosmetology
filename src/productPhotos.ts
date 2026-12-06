@@ -33,3 +33,36 @@ export function fileToThumb(file: File, size = 160): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+// Fotos incluidas en el proyecto (public/productos/<nombre-del-producto>.jpg). Se buscan por el nombre del
+// producto, sin acentos y con guiones. Si no hay archivo, el producto simplemente queda sin foto.
+export function slugifyProduct(name: string): string {
+  return (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+const bundledCache = new Map<string, string | null>();
+async function fetchBundled(name: string): Promise<string | null> {
+  const slug = slugifyProduct(name);
+  if (!slug) return null;
+  if (bundledCache.has(slug)) return bundledCache.get(slug)!;
+  let out: string | null = null;
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}productos/${slug}.jpg`);
+    const type = res.headers.get('content-type') || '';
+    if (res.ok && type.startsWith('image/')) {
+      const blob = await res.blob();
+      out = await new Promise<string>((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result));
+        r.onerror = () => reject(new Error('lectura'));
+        r.readAsDataURL(blob);
+      });
+    }
+  } catch (e) { out = null; }
+  bundledCache.set(slug, out);
+  return out;
+}
+export async function loadBundledPhotos(products: { id: string; name: string }[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  await Promise.all(products.map(async (p) => { const d = await fetchBundled(p.name); if (d) out[p.id] = d; }));
+  return out;
+}

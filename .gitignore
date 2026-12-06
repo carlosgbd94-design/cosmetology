@@ -30,3 +30,6 @@ Thumbs.db
 dist/
 .vscode/
 scripts/.mock-turso.db*
+
+# claves locales
+CLAVES-MAESTRAS.txt

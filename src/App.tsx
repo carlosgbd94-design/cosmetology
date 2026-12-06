@@ -13,7 +13,7 @@ import { FinanceTab, useFinanceData } from './FinanceTab';
 import { DashboardTab } from './DashboardTab';
 import { AtlasTab } from './AtlasTab';
 import { AssistantsModal } from './AssistantsModal';
-import { readPhotos, savePhoto, fileToThumb } from './productPhotos';
+import { readPhotos, savePhoto, fileToThumb, loadBundledPhotos } from './productPhotos';
 import { Assistant, AppModule, getActiveAssistantId, readAssistants, setActiveAssistantId, checkOwnerPin } from './assistants';
 import { RoutineShareModal, IntakeLinkModal, buildRoutinePayload } from './ShareModals';
 import { pdf } from '@react-pdf/renderer';
@@ -2583,7 +2583,7 @@ export default function App() {
           dateLabel={new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })}
           prescriptions={prescriptionsList}
           notes={patientForm.recommendations || ''}
-          photos={readPhotos()}
+          photos={productPhotos}
         />
       );
       const blob = await pdf(doc).toBlob();
@@ -4286,7 +4286,15 @@ export default function App() {
   const [dropTarget, setDropTarget] = useState<number | null>(null); // índice de fase, -1 = zona "nueva fase"
   const [armedProductId, setArmedProductId] = useState<string | null>(null); // alternativa táctil: tocar y colocar
   const [paletteQuery, setPaletteQuery] = useState('');
-  const [productPhotos, setProductPhotos] = useState<Record<string, string>>(readPhotos);
+  const [userPhotos, setProductPhotos] = useState<Record<string, string>>(readPhotos);
+  const [bundledPhotos, setBundledPhotos] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let alive = true;
+    loadBundledPhotos(products).then((m) => { if (alive) setBundledPhotos(m); });
+    return () => { alive = false; };
+  }, [products]);
+  // La foto subida por el usuario manda; si no hay, se usa la incluida en el proyecto.
+  const productPhotos = useMemo(() => ({ ...bundledPhotos, ...userPhotos }), [bundledPhotos, userPhotos]);
   const handlePhotoUpload = async (productId: string, file: File | undefined) => {
     if (!file) return;
     try {
@@ -6968,6 +6976,7 @@ export default function App() {
                 <table className="w-full text-left border-collapse text-xs">
                   <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-luxe-900 border-b border-slate-200/50 dark:border-white/5 shadow-sm">
                     <tr>
+                      <th className="py-3.5 px-4 font-bold">Foto</th>
                       <th className="py-3.5 px-4 font-bold">SKU</th>
                       <th className="py-3.5 px-4 font-bold">Producto</th>
                       <th className="py-3.5 px-4 font-bold">Tipo / Formato</th>
@@ -6995,6 +7004,11 @@ export default function App() {
                         const displayType = p.productType || inferProductType(p.name, p.brandLine);
                         return (
                           <tr key={p.id}>
+                            <td className="py-2 px-4">
+                              {productPhotos[p.id]
+                                ? <img src={productPhotos[p.id]} alt={p.name} data-testid="catalog-photo" className="h-11 w-11 rounded-lg border border-slate-200 bg-white object-cover" />
+                                : <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 text-[8px] text-slate-400 dark:border-white/10 dark:bg-white/5">Sin foto</div>}
+                            </td>
                             <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500 dark:text-luxe-400">{p.sku}</td>
                             <td className="py-3.5 px-4 font-bold">{p.name}</td>
                             <td className="py-3.5 px-4">
