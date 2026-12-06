@@ -11,6 +11,7 @@ import { FinanceTab, useFinanceData } from './FinanceTab';
 import { DashboardTab } from './DashboardTab';
 import { lazyNamed } from './lazyUtil';
 import { GlassPillTabs } from './GlassPillTabs';
+import { ListPopover } from './ActivesPopover';
 import { routinePdfBlob, clinicalPdfBlob } from './lazyPdf';
 import { readPhotos, savePhoto, fileToThumb, loadBundledPhotos } from './productPhotos';
 import { Assistant, AppModule, getActiveAssistantId, readAssistants, setActiveAssistantId, checkOwnerPin } from './assistants';
@@ -26,6 +27,11 @@ import { sendManualReport } from './errorHandler';
 import { LAYERING_CATEGORIES, getLayerOrder, analyzePrescriptionSafety, generateSuggestedHomeRoutine, parseStringList, parseAllergyList, findAllergyConflicts, getDefaultDosageInstructions, getDefaultApplicationFrequency } from './cosmetologyLogic';
 import { BeforeAfterSlider, parseImageList, serializeImageList } from './BeforeAfterSlider';
 import { isTouchPrimaryDevice, getOrCreateDeviceId } from './deviceUtils';
+
+// Correo de contacto por paciente (en BD solo se guarda su hash): mapa id -> correo, sincronizado como ajuste.
+const CONTACTS_LS = 'dermatique_patient_contacts';
+const readContacts = (): Record<string, { email?: string }> => { try { return JSON.parse(localStorage.getItem(CONTACTS_LS) || '{}') || {}; } catch { return {}; } };
+const contactEmail = (id: string) => readContacts()[id]?.email || '';
 
 // Pestañas y modales pesados se descargan al abrirlos por primera vez (el arranque queda más ligero).
 const AtlasTab = lazyNamed<any>(() => import('./AtlasTab'), 'AtlasTab');
@@ -408,7 +414,7 @@ function SmartCatalogSelector({ stepName, defaultProductName, selectedProductId,
               type="text"
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="🔍 Escriba para buscar por marca, nombre o activo..."
+              placeholder="Escriba para buscar por marca, nombre o activo..."
               className="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
               autoFocus
             />
@@ -590,8 +596,8 @@ export default function App() {
   const agendaData = useAgendaData();
   const financeData = useFinanceData();
   const agendaClients: ClientRef[] = useMemo(
-    () => patients.filter(p => !p.deletedAt).map(p => ({ id: p.id, name: `${p.firstNameEncrypted} ${p.lastNameEncrypted}`.trim(), phone: p.phoneEncrypted || '', dateOfBirth: p.dateOfBirth })),
-    [patients]
+    () => patients.filter(p => !p.deletedAt).map(p => ({ id: p.id, name: `${p.firstNameEncrypted} ${p.lastNameEncrypted}`.trim(), phone: p.phoneEncrypted || '', email: contactEmail(p.id) || undefined, dateOfBirth: p.dateOfBirth })),
+    [patients, activeTab]
   );
 
   // Toast State
@@ -2042,6 +2048,13 @@ export default function App() {
 
     try {
       const patientId = selectedPatientId || newId('P');
+      {
+        const m = readContacts();
+        const mail = (patientForm.email || '').trim();
+        if (mail) m[patientId] = { email: mail }; else delete m[patientId];
+        localStorage.setItem(CONTACTS_LS, JSON.stringify(m));
+        markSettingChanged('patient_contacts');
+      }
       const emailH = await sha256(patientForm.email || `${patientForm.firstName}.${patientForm.lastName}.${patientId}@clinical.local`);
 
       const consultationId = activeConsultationId || newId(`C-${new Date().getFullYear()}`);
@@ -2220,7 +2233,7 @@ export default function App() {
       lastName: pat.lastNameEncrypted || '',
       dateOfBirth: pat.dateOfBirth || '',
       phone: pat.phoneEncrypted || '',
-      email: '',
+      email: contactEmail(pat.id),
       skinBiotype: latestConsultation ? latestConsultation.skinBiotype : '',
       fitzpatrickScale: latestConsultation ? latestConsultation.fitzpatrickScale : 1,
       skinConditions: latestConsultation ? latestConsultation.skinConditions : '[]',
@@ -2710,7 +2723,7 @@ export default function App() {
       firstName: pat ? pat.firstNameEncrypted : '',
       lastName: pat ? pat.lastNameEncrypted : '',
       dateOfBirth: pat ? pat.dateOfBirth : '',
-      email: '',
+      email: pat ? contactEmail(pat.id) : '',
       phone: pat ? pat.phoneEncrypted : '',
       medicalDiagnosis: c.medicalDiagnosis || '',
       surgicalHistory: '',
@@ -5044,7 +5057,7 @@ export default function App() {
                 </div>
 
                 {/* Paciente */}
-                <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div className="flex flex-col gap-2">
                     <label className="text-[10px] font-bold text-slate-400 dark:text-luxe-400 uppercase tracking-widest ml-1">Primer Nombre</label>
                     <input type="text" value={patientForm.firstName} onChange={e => setPatientForm(prev => ({ ...prev, firstName: e.target.value }))} required placeholder="Nombre..." className="smart-input w-full px-4 py-3 rounded-xl text-sm" />
@@ -5064,6 +5077,10 @@ export default function App() {
                   <div className="flex flex-col gap-2">
                     <label className="text-[10px] font-bold text-slate-400 dark:text-luxe-400 uppercase tracking-widest ml-1">Teléfono</label>
                     <input type="text" value={patientForm.phone} onChange={e => setPatientForm(prev => ({ ...prev, phone: e.target.value }))} required placeholder="Teléfono..." className="smart-input w-full px-4 py-3 rounded-xl text-sm" />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[10px] font-bold text-slate-400 dark:text-luxe-400 uppercase tracking-widest ml-1">Correo (opcional)</label>
+                    <input type="email" inputMode="email" autoComplete="off" data-testid="patient-email" value={patientForm.email || ''} onChange={e => setPatientForm(prev => ({ ...prev, email: e.target.value }))} placeholder="correo@ejemplo.com" className="smart-input w-full px-4 py-3 rounded-xl text-sm" />
                   </div>
                 </div>
 
@@ -5405,7 +5422,7 @@ export default function App() {
                     <div className="lg:col-span-5 space-y-4 flex flex-col justify-between">
                       <div className="flex flex-col gap-2 relative">
                         <label className="text-[10px] font-bold text-slate-400 dark:text-luxe-400 uppercase tracking-wider">Buscar Producto en Catálogo</label>
-                        <input type="text" value={stepSearchQuery} onChange={e => handleProductSearch(e.target.value)} placeholder="🔍 Escriba para buscar..." className="smart-input w-full" />
+                        <input type="text" value={stepSearchQuery} onChange={e => handleProductSearch(e.target.value)} placeholder="Escriba para buscar..." className="smart-input w-full" />
                         {stepSuggestions.length > 0 && (
                           <div className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-luxe-900 shadow-xl max-h-52 overflow-y-auto">
                             {stepSuggestions.map(p => (
@@ -5741,7 +5758,7 @@ export default function App() {
                           value={presSearchQuery}
                           onChange={e => handlePresProductSearch(e.target.value)}
                           onKeyDown={e => { if (e.key === 'Escape') setPresSuggestions([]); }}
-                          placeholder="🔍 Buscar por marca, nombre o activo..."
+                          placeholder="Buscar por marca, nombre o activo..."
                           className="smart-input w-full"
                         />
                         {presSuggestions.length > 0 && (
@@ -6953,92 +6970,92 @@ export default function App() {
             {/* Catalog Items Table */}
             <div className="liquid-glass rounded-3xl p-8">
               <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
-                <input type="text" value={catalogSearch} onChange={e => setCatalogSearch(e.target.value)} placeholder="🔍 Buscar por nombre o activos..." className="smart-input w-full md:max-w-md pl-10 pr-4 py-3 rounded-xl text-xs" />
+                <div className="search-field w-full md:max-w-md"><Search /><input type="text" value={catalogSearch} onChange={e => setCatalogSearch(e.target.value)} placeholder="Buscar por nombre o activos…" className="smart-input w-full pr-4 py-3 rounded-xl text-xs" /></div>
               </div>
 
-              <div className="border border-slate-200/50 dark:border-white/5 rounded-2xl bg-white/20 dark:bg-luxe-950/20 max-h-[500px] overflow-y-auto overflow-x-auto relative">
-                <table className="w-full min-w-[1080px] text-left border-collapse text-xs">
-                  <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-luxe-900 border-b border-slate-200/50 dark:border-white/5 shadow-sm">
+              <div className="border border-slate-200/50 dark:border-white/5 rounded-2xl bg-white/20 dark:bg-luxe-950/20 max-h-[560px] overflow-y-auto overflow-x-hidden relative">
+                <table className="w-full table-fixed text-left border-collapse text-xs">
+                  <thead className="sticky top-0 z-10 border-b border-slate-200/50 dark:border-white/5">
                     <tr>
-                      <th className="py-3.5 px-4 font-bold">Foto</th>
-                      <th className="py-3.5 px-4 font-bold">SKU</th>
-                      <th className="py-3.5 px-4 font-bold">Producto</th>
-                      <th className="py-3.5 px-4 font-bold">Tipo / Formato</th>
-                      <th className="py-3.5 px-4 font-bold">Marca</th>
-                      <th className="py-3.5 px-4 font-bold">Precio</th>
-                      <th className="py-3.5 px-4 font-bold">Stock</th>
-                      <th className="py-3.5 px-4 font-bold">Activos</th>
-                      <th className="py-3.5 px-4 font-bold">Uso</th>
-                      <th className="py-3.5 px-4 font-bold">Biotipos</th>
-                      <th className="py-3.5 px-4 text-right font-bold">Acciones</th>
+                      <th className="py-3.5 pl-4 pr-2 font-bold w-[68px]">Foto</th>
+                      <th className="py-3.5 px-3 font-bold">Producto</th>
+                      <th className="py-3.5 px-3 font-bold hidden lg:table-cell w-[12%]">Tipo</th>
+                      <th className="py-3.5 px-3 font-bold w-[88px] hidden sm:table-cell">Precio</th>
+                      <th className="py-3.5 px-3 font-bold hidden sm:table-cell w-[64px]">Stock</th>
+                      <th className="py-3.5 px-3 font-bold w-[84px]">Activos</th>
+                      <th className="py-3.5 px-3 font-bold hidden lg:table-cell w-[12%]">Uso</th>
+                      <th className="py-3.5 px-3 font-bold hidden xl:table-cell w-[13%]">Biotipos</th>
+                      <th className="py-3.5 pl-3 pr-3 text-right font-bold w-[76px]"></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
                     {memoizedFilteredProducts.map(p => {
-                        let parsedActives = '';
+                        let actives: string[] = [];
                         try {
-                          parsedActives = JSON.parse(p.activeIngredients).join(', ');
+                          const j = JSON.parse(p.activeIngredients);
+                          actives = Array.isArray(j) ? j.map((x: any) => String(x).trim()).filter(Boolean) : [String(j)];
                         } catch(e) {
-                          parsedActives = p.activeIngredients;
+                          actives = String(p.activeIngredients || '').split(',').map(x => x.trim()).filter(Boolean);
                         }
                         let bios: string[] = [];
                         try {
                           bios = JSON.parse(p.skinBiotypes || '[]');
                         } catch(e) {}
                         const displayType = p.productType || inferProductType(p.name, p.brandLine);
+                        const lowStock = p.reorderPoint !== undefined && p.reorderPoint !== null && p.stockQuantity !== undefined && p.stockQuantity !== null && p.stockQuantity <= p.reorderPoint;
                         return (
-                          <tr key={p.id}>
-                            <td className="py-2 px-4">
+                          <tr key={p.id} className="align-middle">
+                            <td className="py-2.5 pl-4 pr-2">
                               {productPhotos[p.id]
-                                ? <img src={productPhotos[p.id]} alt={p.name} data-testid="catalog-photo" className="h-11 w-11 rounded-lg border border-slate-200 bg-white object-cover" />
+                                ? <img src={productPhotos[p.id]} alt={p.name} data-testid="catalog-photo" loading="lazy" decoding="async" className="h-11 w-11 rounded-lg border border-slate-200 bg-white object-cover" />
                                 : <div className="ph-box h-11 w-11">Sin foto</div>}
                             </td>
-                            <td className="py-3.5 px-4 font-mono text-[11px] whitespace-nowrap text-slate-500 dark:text-luxe-400">{p.sku}</td>
-                            <td className="py-3.5 px-4 font-bold">{p.name}</td>
-                            <td className="py-3.5 px-4">
-                              <span className="chip">
-                                {displayType}
-                              </span>
+                            <td className="py-2.5 px-3">
+                              <div className="font-bold leading-snug text-slate-800 dark:text-white">{p.name}</div>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[10px] text-slate-500 dark:text-luxe-400">
+                                <span className="font-mono whitespace-nowrap">{p.sku}</span>
+                                <span className="opacity-40">·</span>
+                                <span>{p.brandLine}</span>
+                              </div>
+                              <div className="mt-1 text-[11px] font-semibold sm:hidden">${p.retailPrice.toFixed(2)} <span className="font-normal text-slate-400">MXN</span></div>
+                              <div className="mt-1.5 flex flex-wrap gap-1 lg:hidden">
+                                <span className="chip">{displayType}</span>
+                                <span className={`chip ${p.isProfessionalUse === 2 || p.isProfessionalUse === '2' ? 'chip-sky' : (p.isProfessionalUse === 1 || p.isProfessionalUse === true || p.isProfessionalUse === '1' ? '' : 'chip-jade')}`}>{p.isProfessionalUse === 2 || p.isProfessionalUse === '2' ? 'Ambos' : (p.isProfessionalUse === 1 || p.isProfessionalUse === true || p.isProfessionalUse === '1' ? 'Cabina' : 'Apoyo Casa')}</span>
+                              </div>
                             </td>
-                            <td className="py-3.5 px-4">{p.brandLine}</td>
-                            <td className="py-3.5 px-4 whitespace-nowrap font-semibold">${p.retailPrice.toFixed(2)} <span className="text-[9px] font-normal text-slate-400">MXN</span></td>
-                            <td className="py-3.5 px-4">
+                            <td className="py-2.5 px-3 hidden lg:table-cell"><span className="chip">{displayType}</span></td>
+                            <td className="py-2.5 px-3 whitespace-nowrap font-semibold hidden sm:table-cell">${p.retailPrice.toFixed(2)}</td>
+                            <td className="py-2.5 px-3 hidden sm:table-cell">
                               {p.stockQuantity === undefined || p.stockQuantity === null ? (
                                 <span className="text-[10px] text-slate-400 italic">—</span>
                               ) : (
-                                <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
-                                  p.reorderPoint !== undefined && p.reorderPoint !== null && p.stockQuantity <= p.reorderPoint
-                                    ? 'bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-400'
-                                    : 'bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-luxe-300'
-                                }`} title={p.reorderPoint !== undefined && p.reorderPoint !== null ? `Punto de reorden: ${p.reorderPoint}` : undefined}>
-                                  {p.reorderPoint !== undefined && p.reorderPoint !== null && p.stockQuantity <= p.reorderPoint ? '⚠️ ' : ''}{p.stockQuantity}
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${lowStock ? 'bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-400' : 'bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-luxe-300'}`} title={p.reorderPoint !== undefined && p.reorderPoint !== null ? `Punto de reorden: ${p.reorderPoint}` : undefined}>
+                                  {lowStock ? '⚠ ' : ''}{p.stockQuantity}
                                 </span>
                               )}
                             </td>
-                            <td className="py-3.5 px-4 truncate max-w-[150px]">{parsedActives}</td>
-                            <td className="py-3.5 px-4">
+                            <td className="py-2.5 px-3"><ListPopover items={actives} title={`Activos · ${p.name}`} /></td>
+                            <td className="py-2.5 px-3 hidden lg:table-cell">
                               <span className={`chip ${p.isProfessionalUse === 2 || p.isProfessionalUse === '2' ? 'chip-sky' : (p.isProfessionalUse === 1 || p.isProfessionalUse === true || p.isProfessionalUse === '1' ? '' : 'chip-jade')}`}>
                                 {p.isProfessionalUse === 2 || p.isProfessionalUse === '2' ? 'Ambos' :
                                  (p.isProfessionalUse === 1 || p.isProfessionalUse === true || p.isProfessionalUse === '1' ? 'Cabina' : 'Apoyo Casa')}
                               </span>
                             </td>
-                            <td className="py-3.5 px-4"><div className="flex max-w-[180px] flex-wrap gap-1">
+                            <td className="py-2.5 px-3 hidden xl:table-cell">
                               {bios.length === 0 ? (
                                 <span className="chip chip-ink chip-bare">Todos</span>
+                              ) : bios.length <= 2 ? (
+                                <div className="flex flex-wrap gap-1">{bios.map(b => <span key={b} className="chip chip-ink chip-bare">{b.split(' ')[0]}</span>)}</div>
                               ) : (
-                                bios.map(b => (
-                                  <span key={b} className="chip chip-ink chip-bare">
-                                    {b.split(' ')[0]}
-                                  </span>
-                                ))
+                                <ListPopover items={bios} label="Tipos" title="Biotipos compatibles" />
                               )}
-                            </div></td>
-                            <td className="py-3.5 px-4 text-right space-x-2">
-                              <button onClick={() => handleEditProductClick(p)} className="text-blue-600 dark:text-blue-400 hover:underline" title="Editar Producto">
-                                <Edit className="w-4 h-4 inline" />
+                            </td>
+                            <td className="py-2.5 pl-3 pr-3 text-right whitespace-nowrap">
+                              <button onClick={() => handleEditProductClick(p)} className="icon-act" title="Editar producto" aria-label="Editar producto">
+                                <Edit className="w-4 h-4" />
                               </button>
-                              <button onClick={() => handleDeleteProduct(p.id)} className="text-red-600 dark:text-red-400 hover:underline" title="Eliminar Producto">
-                                <Trash2 className="w-4 h-4 inline" />
+                              <button onClick={() => handleDeleteProduct(p.id)} className="icon-act icon-act-danger" title="Eliminar producto" aria-label="Eliminar producto">
+                                <Trash2 className="w-4 h-4" />
                               </button>
                             </td>
                           </tr>
@@ -7064,7 +7081,7 @@ export default function App() {
                 type="text"
                 value={activosCatalogSearch}
                 onChange={e => setActivosCatalogSearch(e.target.value)}
-                placeholder="🔍 Buscar por nombre o acción/efecto..."
+                placeholder="Buscar por nombre o acción/efecto…"
                 className="smart-input w-full md:max-w-md pl-4 pr-4 py-3 rounded-xl text-xs mb-4"
               />
 
