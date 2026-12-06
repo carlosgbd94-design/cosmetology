@@ -8,6 +8,10 @@ os.makedirs(out, exist_ok=True)
 def norm(s):
     s = unicodedata.normalize('NFD', s); s = ''.join(c for c in s if unicodedata.category(c) != 'Mn')
     return re.sub(r'[^a-z0-9]+', ' ', s.lower()).strip()
+GEN = {'fluido','locion','crema','mascarilla','gel','peeling','ampolleta','vial','plastic','mask','tratamiento','reparador','de','con','la','el','y','shampoo','aceite'}
+def key(i):
+    toks = [w for w in norm(re.sub(r'\(.*?\)', '', i['name'])).split() if w not in GEN]
+    return ' '.join(toks) if (len(toks) >= 1 and os.environ.get('RELAX')) else norm(re.sub(r'\(.*?\)', '', i['name']))
 items = json.load(open('C:/Users/Lenovo/AppData/Local/Temp/claude/s/305250649808/scratchpad/list.json', encoding='utf-8'))['items']
 have = {f[:-4] for f in os.listdir('C:/Users/Lenovo/Downloads/Selector de Cosméticos/public/productos')}
 items = [i for i in items if i['slug'] not in have]
@@ -15,7 +19,7 @@ d = fitz.open(pdf)
 n = 0
 for pno, page in enumerate(d):
     t = ' ' + norm(page.get_text()) + ' '
-    hits = [i for i in items if len(norm(i['name'])) >= 4 and (' ' + norm(re.sub(r'\(.*?\)', '', i['name'])) + ' ') in t]
+    hits = [i for i in items if len(key(i)) >= 4 and (' ' + key(i) + ' ') in t]
     if not hits: continue
     pw, ph = page.rect.width, page.rect.height
     cands = []
