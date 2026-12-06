@@ -1,3 +1,4 @@
+import { GlassPillTabs } from './GlassPillTabs';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
@@ -250,16 +251,13 @@ export function AgendaTab({ clinic, clients, data, onChanged }: { clinic: string
     if (a.slotResponseId) await deletePublicResponse(a.slotResponseId);
     setAppointments(prev => prev.filter(x => x.id !== a.id)); setEditing(null); onChanged();
   };
-  const tabBtn = (k: typeof section, label: string) => (
-    <button type="button" data-testid={`agenda-sec-${k}`} onClick={() => setSection(k)} data-active={section === k} className="nav-tab">{label}</button>
-  );
   return (
     <div className="space-y-6" data-testid="agenda-tab">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div><h2 className="font-outfit text-2xl font-bold text-slate-800 dark:text-white">Agenda y citas</h2><p className="text-xs text-slate-500 dark:text-luxe-300">Calendario, reservas en línea y recordatorios.</p></div>
         <button type="button" data-testid="new-appt" onClick={() => setEditing({ start: `${todayKey}T10:00` })} className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-5 py-3 text-xs font-bold text-white shadow-md"><Plus className="w-4 h-4" />Nueva cita</button>
       </div>
-      <div className="nav-rail">{tabBtn('agenda', 'Calendario')}{tabBtn('online', 'Reservas en línea')}{tabBtn('recordatorios', 'Recordatorios')}{tabBtn('config', 'Servicios y horarios')}</div>
+      <GlassPillTabs value={section} onChange={k => setSection(k as any)} items={[{ id: 'agenda', label: 'Calendario', testid: 'agenda-sec-agenda' }, { id: 'online', label: 'Reservas en línea', testid: 'agenda-sec-online' }, { id: 'recordatorios', label: 'Recordatorios', testid: 'agenda-sec-recordatorios' }, { id: 'config', label: 'Servicios y horarios', testid: 'agenda-sec-config' }]} />
 
       {section === 'agenda' && (
         <div className="liquid-glass rounded-3xl p-5 space-y-4">

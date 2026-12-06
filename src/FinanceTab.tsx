@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
 import { FileText, Plus, Trash2 } from 'lucide-react';
-import { pdf } from '@react-pdf/renderer';
 import { Appointment, LS, Payment, Service, SessionPackage, money, toDateKey, uid } from './agenda';
 import { useStoredList } from './useStored';
-import { ReceiptPDF } from './ReceiptPDF';
+import { receiptPdfBlob } from './lazyPdf';
 import type { ClientRef } from './AgendaTab';
 
 const field = 'smart-input w-full text-xs py-2 px-3';
@@ -60,7 +59,7 @@ export function FinanceTab({ clinic, clients, appointments, services, data, onNo
       const apt = p.appointmentId ? appointments.find(a => a.id === p.appointmentId) : undefined;
       const pkg = p.packageId ? packages.find(x => x.id === p.packageId) : undefined;
       const bal = apt ? apptBalance(apt, services, payments) : pkg ? packageBalance(pkg, payments) : undefined;
-      const blob = await pdf(<ReceiptPDF clinicName={clinic} logoUrl={logo} payment={p} folio={folio} balance={bal} />).toBlob();
+      const blob = await receiptPdfBlob({ clinicName: clinic, logoUrl: logo, payment: p, folio, balance: bal });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Recibo_${folio}.pdf`; a.click();
     } catch (e) { console.error(e); onNotify('No se pudo generar el recibo.', 'error'); }
   };

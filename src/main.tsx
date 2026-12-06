@@ -4,9 +4,13 @@ import App from './App.tsx';
 import './index.css';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { initGlobalErrorHandling } from './errorHandler.ts';
-import { MobileUploadPage } from './MobileUploadPage.tsx';
-import { RoutinePortalPage, IntakeFormPage, BookingPage } from './PublicPages.tsx';
-import { LandingPage } from './LandingPage.tsx';
+import { lazyNamed } from './lazyUtil.tsx';
+// Páginas públicas: solo se descargan cuando la URL las pide.
+const MobileUploadPage = lazyNamed<any>(() => import('./MobileUploadPage.tsx'), 'MobileUploadPage');
+const RoutinePortalPage = lazyNamed<any>(() => import('./PublicPages.tsx'), 'RoutinePortalPage');
+const IntakeFormPage = lazyNamed<any>(() => import('./PublicPages.tsx'), 'IntakeFormPage');
+const BookingPage = lazyNamed<any>(() => import('./PublicPages.tsx'), 'BookingPage');
+const LandingPage = lazyNamed<any>(() => import('./LandingPage.tsx'), 'LandingPage');
 
 // Initialize background error monitoring
 initGlobalErrorHandling();

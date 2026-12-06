@@ -6,19 +6,16 @@ import { markSettingChanged, syncSettings, onSettingsApplied, overrideSettingKey
 import { Patient, Anamnesis, Product, Consultation, ConsultationStep, Prescription, ConsultationState } from './types';
 import { validateStateTransition } from './stateMachine';
 import { decryptData, sha256 } from './crypto';
-import { ClinicalReportPDF } from './ClinicalReportPDF';
-import { RoutinePDF } from './RoutinePDF';
 import { AgendaTab, useAgendaData, ClientRef } from './AgendaTab';
 import { FinanceTab, useFinanceData } from './FinanceTab';
 import { DashboardTab } from './DashboardTab';
-import { AtlasTab } from './AtlasTab';
-import { AssistantsModal } from './AssistantsModal';
+import { lazyNamed } from './lazyUtil';
+import { GlassPillTabs } from './GlassPillTabs';
+import { routinePdfBlob, clinicalPdfBlob } from './lazyPdf';
 import { readPhotos, savePhoto, fileToThumb, loadBundledPhotos } from './productPhotos';
 import { Assistant, AppModule, getActiveAssistantId, readAssistants, setActiveAssistantId, checkOwnerPin } from './assistants';
-import { RoutineShareModal, IntakeLinkModal, buildRoutinePayload } from './ShareModals';
-import { pdf } from '@react-pdf/renderer';
+import { buildRoutinePayload } from './ShareModals';
 import Fuse from 'fuse.js';
-import * as XLSX from 'xlsx';
 import Papa from 'papaparse';
 import { 
   Activity, Award, Beaker, CheckCircle, ChevronDown, Clipboard, Clock, CloudDownload, 
@@ -28,10 +25,16 @@ import {
 import { sendManualReport } from './errorHandler';
 import { LAYERING_CATEGORIES, getLayerOrder, analyzePrescriptionSafety, generateSuggestedHomeRoutine, parseStringList, parseAllergyList, findAllergyConflicts, getDefaultDosageInstructions, getDefaultApplicationFrequency } from './cosmetologyLogic';
 import { BeforeAfterSlider, parseImageList, serializeImageList } from './BeforeAfterSlider';
-import { BackupModal } from './BackupModal';
-import { TrashModal } from './TrashModal';
-import { SignatureKioskModal } from './SignaturePad';
 import { isTouchPrimaryDevice, getOrCreateDeviceId } from './deviceUtils';
+
+// Pestañas y modales pesados se descargan al abrirlos por primera vez (el arranque queda más ligero).
+const AtlasTab = lazyNamed<any>(() => import('./AtlasTab'), 'AtlasTab');
+const AssistantsModal = lazyNamed<any>(() => import('./AssistantsModal'), 'AssistantsModal');
+const RoutineShareModal = lazyNamed<any>(() => import('./ShareModals'), 'RoutineShareModal');
+const IntakeLinkModal = lazyNamed<any>(() => import('./ShareModals'), 'IntakeLinkModal');
+const BackupModal = lazyNamed<any>(() => import('./BackupModal'), 'BackupModal');
+const TrashModal = lazyNamed<any>(() => import('./TrashModal'), 'TrashModal');
+const SignatureKioskModal = lazyNamed<any>(() => import('./SignaturePad'), 'SignatureKioskModal');
 
 // Clave de localStorage para el borrador automático de la Ficha de Diagnóstico en curso (ver
 // useEffects de autoguardado/restauración cerca de resetPatientForm). Persiste solo en este
@@ -2575,18 +2578,15 @@ export default function App() {
     try {
       const patientName = (patientForm.firstName || 'clienta').trim();
       const logo = localStorage.getItem('dermatique_clinic_logo') || DEFAULT_CLINIC_LOGO;
-      const doc = (
-        <RoutinePDF
-          clinicName="Xarixuri Cosmetología"
-          logoUrl={logo}
-          patientName={patientName}
-          dateLabel={new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })}
-          prescriptions={prescriptionsList}
-          notes={patientForm.recommendations || ''}
-          photos={productPhotos}
-        />
-      );
-      const blob = await pdf(doc).toBlob();
+      const blob = await routinePdfBlob({
+        clinicName: "Xarixuri Cosmetología",
+        logoUrl: logo,
+        patientName,
+        dateLabel: new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' }),
+        prescriptions: prescriptionsList,
+        notes: patientForm.recommendations || '',
+        photos: productPhotos
+      });
       const fileName = `Rutina_${patientName.replace(/\s+/g, '_')}.pdf`;
       const url = URL.createObjectURL(blob);
 
@@ -2657,8 +2657,7 @@ export default function App() {
         signatureData: patientForm.signatureData || undefined
       };
 
-      const doc = <ClinicalReportPDF patient={activePatient} consultation={activeConsultation} type={type} />;
-      const blob = await pdf(doc).toBlob();
+      const blob = await clinicalPdfBlob({ patient: activePatient, consultation: activeConsultation, type });
       const url = URL.createObjectURL(blob);
       const fileName = `${type === 'ficha' ? 'Ficha_Clinica' : 'Receta_Apoyo'}_${activePatient.firstNameEncrypted}_${activeConsultation.id}.pdf`;
 
@@ -4654,8 +4653,9 @@ export default function App() {
     }
 
     const reader = new FileReader();
-    reader.onload = (evt) => {
+    reader.onload = async (evt) => {
       const data = new Uint8Array(evt.target?.result as ArrayBuffer);
+      const XLSX = await import('xlsx');
       const workbook = XLSX.read(data, { type: 'array' });
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
       const json = XLSX.utils.sheet_to_json(sheet) as any[];
@@ -4791,7 +4791,7 @@ export default function App() {
   }
 
   return (
-    <div className={`min-h-screen text-slate-700 dark:text-luxe-100 pb-16 antialiased ${isTouchDevice ? 'touch-device' : ''}`}>
+    <div className={`min-h-screen text-slate-700 dark:text-luxe-100 pb-32 antialiased ${isTouchDevice ? 'touch-device' : ''}`}>
       {/* Sync / Toast Notifications */}
       {toast.visible && (
         <div className={`fixed top-5 right-5 z-50 flex items-start gap-3 px-5 py-3.5 rounded-2xl shadow-2xl max-w-md border-l-4 ${
@@ -4837,14 +4837,6 @@ export default function App() {
             </div>
           </div>
 
-          <div className="nav-rail order-3 w-full">
-            {(['dashboard', 'generator', 'agenda', 'finanzas', 'atlas', 'inventory', 'records'] as const).filter(tab => canUseModule(tab)).map(tab => (
-              <button key={tab} onClick={() => setActiveTab(tab)} data-active={activeTab === tab} className="nav-tab">
-                {tab === 'generator' ? 'Generador de Fichas' : tab === 'inventory' ? 'Gestión de Catálogo' : tab === 'dashboard' ? 'Tablero' : tab === 'agenda' ? 'Agenda' : tab === 'finanzas' ? 'Pagos' : tab === 'atlas' ? 'Atlas' : 'Expedientes Clínicos'}
-              </button>
-            ))}
-          </div>
-
           <div className="hidden md:flex items-center gap-2 order-2">
             {activeAssistant ? (
               <button type="button" data-testid="exit-assistant" onClick={exitAssistantMode} className="px-3.5 py-2 rounded-xl bg-emerald-100 text-emerald-700 text-xs font-bold border border-emerald-300">Asistente: {activeAssistant.name} · Salir</button>
@@ -4880,8 +4872,24 @@ export default function App() {
         </div>
       </nav>
 
+      {/* Dock flotante de módulos (píldora de cristal) */}
+      <div className={`pill-dock-wrap`}>
+        <GlassPillTabs
+          variant="dock"
+          ariaLabel="Módulos"
+          value={activeTab}
+          onChange={id => setActiveTab(id as any)}
+          className={`pill-dock ${activeTab === 'generator' && activeConsultationId ? 'dock-raised' : ''}`}
+          items={(['dashboard', 'generator', 'agenda', 'finanzas', 'atlas', 'inventory', 'records'] as const).filter(tab => canUseModule(tab)).map(tab => ({
+            id: tab,
+            testid: `tab-${tab}`,
+            label: tab === 'generator' ? <><span className="hidden md:inline">Generador de Fichas</span><span className="md:hidden">Fichas</span></> : tab === 'inventory' ? <><span className="hidden md:inline">Gestión de Catálogo</span><span className="md:hidden">Catálogo</span></> : tab === 'dashboard' ? 'Tablero' : tab === 'agenda' ? 'Agenda' : tab === 'finanzas' ? 'Pagos' : tab === 'atlas' ? 'Atlas' : <><span className="hidden md:inline">Expedientes Clínicos</span><span className="md:hidden">Expedientes</span></>
+          }))}
+        />
+      </div>
+
       {/* Main Workspace */}
-      <main className="max-w-7xl mx-auto px-6 mt-8">
+      <main key={activeTab} className="max-w-7xl mx-auto px-6 mt-8 tab-enter">
         
         {/* TAB 1: GENERADOR CLINICO */}
         {activeTab === 'dashboard' && (
@@ -4935,44 +4943,19 @@ export default function App() {
                       crece a un tamaño de toque real (min 44px de alto) en vez de comprimirse hasta cortar texto. */}
                   <div className="flex flex-col items-start md:items-end w-full md:w-auto">
                     <span className="text-[9px] font-extrabold uppercase text-slate-400 dark:text-luxe-400 tracking-widest mb-1">Fase del Proceso Clínico</span>
-                    <div className={isTouchDevice
-                      ? 'grid grid-cols-2 sm:grid-cols-3 gap-1.5 bg-slate-100 dark:bg-white/5 p-1.5 rounded-2xl border border-slate-200/50 dark:border-white/5 relative group w-full'
-                      : 'flex flex-wrap gap-1.5 bg-slate-100 dark:bg-white/5 p-1.5 rounded-2xl border border-slate-200/50 dark:border-white/5 relative group w-full md:w-auto'
-                    }>
-                      {(['Borrador', 'Admision', 'Consentimiento', 'Tratamiento', 'Evaluacion'] as ConsultationState[]).map(st => {
-                        const descriptions: Record<ConsultationState, string> = {
-                          Borrador: 'Borrador inicial / Notas preliminares de cabina',
-                          Admision: 'Ficha biográfica, motivos de consulta y anamnesis médica',
-                          Consentimiento: 'Consentimiento legal firmado e identificación oficial del paciente',
-                          Tratamiento: 'Protocolo de tratamiento en cabina y activos aplicados',
-                          Evaluacion: 'Resultados clínicos obtenidos, apoyo domiciliario y recomendaciones'
-                        };
-                        const labels: Record<ConsultationState, string> = {
-                          Borrador: 'Borrador',
-                          Admision: 'Admisión',
-                          Consentimiento: 'Consentimiento',
-                          Tratamiento: 'Tratamiento',
-                          Evaluacion: 'Evaluación'
-                        };
-                        return (
-                          <button
-                            key={st}
-                            type="button"
-                            onClick={() => updateState(st)}
-                            title={descriptions[st]}
-                            className={`rounded-xl font-bold tracking-wider uppercase transition-all relative ${
-                              isTouchDevice ? 'px-3 py-3 text-[11px] min-h-[44px]' : 'flex-1 md:flex-none px-3 py-1.5 text-[10px]'
-                            } ${
-                              patientForm.state === st
-                                ? 'bg-gradient-to-r from-bronze-500 to-bronze-600 text-white shadow-md'
-                                : 'text-slate-500 dark:text-luxe-300 hover:bg-slate-200/50 dark:hover:bg-white/5'
-                            }`}
-                          >
-                            {labels[st]}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <GlassPillTabs
+                      ariaLabel="Fase del proceso clínico"
+                      value={patientForm.state}
+                      onChange={id => updateState(id as ConsultationState)}
+                      className="w-full md:w-auto"
+                      items={([
+                        ['Borrador', 'Borrador', 'Borrador inicial / Notas preliminares de cabina'],
+                        ['Admision', 'Admisión', 'Ficha biográfica, motivos de consulta y anamnesis médica'],
+                        ['Consentimiento', 'Consentimiento', 'Consentimiento legal firmado e identificación oficial del paciente'],
+                        ['Tratamiento', 'Tratamiento', 'Protocolo de tratamiento en cabina y activos aplicados'],
+                        ['Evaluacion', 'Evaluación', 'Resultados clínicos obtenidos, apoyo domiciliario y recomendaciones']
+                      ] as const).map(([id, label, title]) => ({ id, label, title }))}
+                    />
                   </div>
                 </div>
               </div>
@@ -7746,7 +7729,7 @@ export default function App() {
 
       {/* Floating Support Button */}
       {isLogged && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-50">
           <button
             onClick={() => setIsReportModalOpen(true)}
             className="w-14 h-14 bg-gradient-to-tr from-luxe-500 to-luxe-600 rounded-full flex items-center justify-center text-white shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all animate-bounce-slow border-2 border-white/20"

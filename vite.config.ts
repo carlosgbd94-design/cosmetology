@@ -14,8 +14,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          'pdf-vendor': ['@react-pdf/renderer'],
-          'excel-vendor': ['xlsx', 'fuse.js'],
           'icons-vendor': ['lucide-react']
         }
       }

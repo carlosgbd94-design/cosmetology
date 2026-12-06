@@ -313,3 +313,63 @@ button[class*="from-amber"], a[class*="from-amber"] {
 /* Cabecera de tabla pegajosa: cristal en lugar de bloque sólido */
 thead.sticky { background: rgba(255, 255, 255, 0.82) !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .dark thead.sticky { background: rgba(18, 18, 24, 0.82) !important; }
+
+/* ═════════ Píldora de cristal con indicador deslizante (One UI) ═════════ */
+.pill-tabs {
+  position: relative; display: flex; align-items: center; gap: 2px; padding: 5px;
+  border-radius: 999px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+  background: rgba(255, 255, 255, 0.6);
+  -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 8px 22px -14px rgba(60, 44, 10, 0.35);
+}
+.pill-tabs::-webkit-scrollbar { display: none; }
+.dark .pill-tabs { background: rgba(30, 30, 38, 0.6); border-color: rgba(255, 255, 255, 0.09); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 8px 22px -12px rgba(0, 0, 0, 0.7); }
+.pill-ind {
+  position: absolute; top: 5px; bottom: 5px; left: 0; border-radius: 999px; pointer-events: none;
+  background: linear-gradient(135deg, #E2BE4A, #B5902B);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 8px 18px -8px rgba(181, 144, 43, 0.8);
+  will-change: transform, width;
+}
+.pill-ind-anim { transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1), width 0.5s cubic-bezier(0.32, 0.72, 0, 1); }
+.pill-btn {
+  position: relative; z-index: 1; flex: 0 0 auto; white-space: nowrap; border-radius: 999px;
+  padding: 0.5rem 1rem; font: 700 0.6875rem/1 'Sora', 'Urbanist', sans-serif; letter-spacing: 0.06em; text-transform: uppercase;
+  color: #6b6a63; background: transparent; transition: color 0.25s ease, transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.pill-btn:hover { color: #1f1d18; }
+.pill-btn:active { transform: scale(0.94); }
+.pill-btn[data-active="true"] { color: #fff; text-shadow: 0 1px 1px rgba(90, 60, 0, 0.35); }
+.dark .pill-btn { color: #a09c90; }
+.dark .pill-btn:hover { color: #fff; }
+.pill-btn:focus-visible { outline: 2px solid #D4AF37; outline-offset: -2px; }
+
+/* Dock inferior flotante */
+.pill-dock {
+  position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 45;
+  max-width: calc(100vw - 1.25rem); padding: 6px;
+  -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%);
+  background: rgba(255, 255, 255, 0.58);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.95) inset, 0 24px 50px -18px rgba(40, 30, 8, 0.5), 0 4px 14px -6px rgba(18, 18, 21, 0.18);
+  transform: translate3d(-50%, 0, 0);
+  animation: dock-in 0.6s cubic-bezier(0.32, 0.72, 0, 1) both;
+  transition: bottom 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.dark .pill-dock { background: rgba(24, 24, 32, 0.6); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 24px 50px -16px rgba(0, 0, 0, 0.85); }
+.pill-dock .pill-ind { top: 6px; bottom: 6px; }
+.pill-dock .pill-btn { padding: 0.7rem 1.05rem; }
+.pill-dock.dock-raised { bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
+@keyframes dock-in { from { opacity: 0; transform: translate3d(-50%, 24px, 0) scale(0.96); } to { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); } }
+.pill-inline { max-width: 100%; }
+
+/* Entrada suave de cada pestaña (solo opacity + transform) */
+@keyframes tab-in { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
+.tab-enter { animation: tab-in 0.42s cubic-bezier(0.32, 0.72, 0, 1) both; }
+
+/* Rendimiento: lo que está fuera de pantalla no se pinta ni se maqueta hasta acercarse */
+.cv-auto { content-visibility: auto; contain-intrinsic-size: auto 480px; }
+tbody tr { content-visibility: auto; contain-intrinsic-size: auto 64px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pill-ind-anim, .pill-dock, .tab-enter, .pill-btn { animation: none !important; transition: none !important; }
+}

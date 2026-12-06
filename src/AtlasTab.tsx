@@ -1,3 +1,4 @@
+import { GlassPillTabs } from './GlassPillTabs';
 import { useMemo, useState } from 'react';
 import { Printer, Search } from 'lucide-react';
 
@@ -85,9 +86,7 @@ export function AtlasTab({ clinic, catalogIngredients }: { clinic: string; catal
   return (
     <div className="space-y-6" data-testid="atlas-tab">
       <div><h2 className="font-outfit text-2xl font-bold text-slate-800 dark:text-white">Atlas dermocosmético</h2><p className="text-xs text-slate-500 dark:text-luxe-300">Herramientas visuales de apoyo para tus asesorías. Material educativo; no sustituye la valoración profesional.</p></div>
-      <div className="nav-rail">
-        {SECTIONS.map(s => <button key={s.k} type="button" data-testid={`atlas-${s.k}`} onClick={() => setSec(s.k)} data-active={sec === s.k} className="nav-tab">{s.label}</button>)}
-      </div>
+      <GlassPillTabs value={sec} onChange={k => setSec(k as any)} items={SECTIONS.map(s => ({ id: s.k, label: s.label, testid: `atlas-${s.k}` }))} />
 
       {sec === 'biotipos' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
