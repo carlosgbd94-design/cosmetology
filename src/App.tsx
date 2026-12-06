@@ -27,6 +27,10 @@ import { sendManualReport } from './errorHandler';
 import { LAYERING_CATEGORIES, getLayerOrder, analyzePrescriptionSafety, generateSuggestedHomeRoutine, parseStringList, parseAllergyList, findAllergyConflicts, getDefaultDosageInstructions, getDefaultApplicationFrequency } from './cosmetologyLogic';
 import { BeforeAfterSlider, parseImageList, serializeImageList } from './BeforeAfterSlider';
 import { isTouchPrimaryDevice, getOrCreateDeviceId } from './deviceUtils';
+import { withSystemWrites } from './account';
+import { PlansPanel } from './PlansPanel';
+import { hasFeature, FEATURE_MIN_PLAN, FEATURE_LABEL, planById, type Feature } from './plans';
+import { LANDING_CONFIG } from './LandingPage';
 import { LICENSE_API, getStoredAccount, storeAccount, subscribeAccount, setReadOnlyNotifier, isReadOnly, daysLeftLocal, requestLoginCode, verifyLoginCode, type AccountInfo } from './account';
 
 // Correo de contacto por paciente (en BD solo se guarda su hash): mapa id -> correo, sincronizado como ajuste.
@@ -565,6 +569,10 @@ export default function App() {
   const [devCodeHint, setDevCodeHint] = useState('');
   const [account, setAccount] = useState<AccountInfo | null>(() => getStoredAccount());
   const [showPlans, setShowPlans] = useState(false);
+  const [upgradeFeature, setUpgradeFeature] = useState<Feature | null>(null);
+  const openPlans = (f?: Feature) => { setUpgradeFeature(f || null); setShowPlans(true); };
+  const tabFeature = (t: string): Feature | null => (t === 'agenda' || t === 'finanzas' || t === 'dashboard') ? t : null;
+  const lockedFeature = (t: string): Feature | null => { const f = tabFeature(t); return f && !hasFeature(f, account) ? f : null; };
   useEffect(() => subscribeAccount(() => setAccount(getStoredAccount())), []);
   useEffect(() => { setReadOnlyNotifier(msg => showToastMsg(msg, 'error')); return () => setReadOnlyNotifier(null); }, []);
   const [licenseDevices, setLicenseDevices] = useState<{ used: number; max: number } | null>(() => {
@@ -1241,7 +1249,7 @@ export default function App() {
   useEffect(() => {
     if (!isLogged) return;
     const refreshOnReturn = () => {
-      if (document.visibilityState === 'visible') void syncSettings();
+      if (document.visibilityState === 'visible') void withSystemWrites(() => syncSettings());
     };
     document.addEventListener('visibilitychange', refreshOnReturn);
     window.addEventListener('focus', refreshOnReturn);
@@ -1286,7 +1294,8 @@ export default function App() {
     };
   }, []);
 
-  async function bootstrapSystem() {
+  function bootstrapSystem() { return withSystemWrites(bootstrapSystemInner); }
+  async function bootstrapSystemInner() {
     setSyncStatus('syncing');
     try {
       await seedTables();
@@ -4915,22 +4924,31 @@ export default function App() {
         return (
           <div data-testid="account-banner" className={`w-full px-4 py-2 text-xs font-semibold flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center ${ro ? 'bg-red-500/15 text-red-700 dark:text-red-300' : 'bg-amber-100/80 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200'}`}>
             <span>{ro ? 'Modo solo lectura: tu prueba terminó. Puedes ver y exportar tus datos, pero no editar.' : account.status === 'trial' ? `Prueba gratuita: ${left === 1 ? 'queda 1 día' : `quedan ${left} días`} con todas las funciones.` : `Tu plan vence en ${left} día${left === 1 ? '' : 's'}.`}</span>
-            <button type="button" onClick={() => setShowPlans(true)} className="underline underline-offset-2 font-bold">Ver planes</button>
+            <button type="button" onClick={() => openPlans()} className="underline underline-offset-2 font-bold">Ver planes</button>
           </div>
         );
       })()}
 
       {showPlans && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={() => setShowPlans(false)}>
-          <div className="liquid-glass w-full max-w-md rounded-3xl p-6 space-y-4" onClick={e => e.stopPropagation()}>
-            <h3 className="font-outfit text-lg font-bold text-slate-800 dark:text-white">Planes</h3>
-            <ul className="text-sm text-slate-600 dark:text-luxe-200 space-y-1.5">
-              <li><b>Esencial</b> — 1 dispositivo, lo básico para tu consulta.</li>
-              <li><b>Pro</b> — 3 dispositivos, agenda, reservas en línea y recordatorios.</li>
-              <li><b>Clínica</b> — 6 dispositivos y asistentes con permisos.</li>
-            </ul>
-            <p className="text-xs text-slate-500 dark:text-luxe-300">El pago en línea estará disponible muy pronto. Mientras tanto, escríbenos y activamos tu plan manualmente; tus datos se conservan.</p>
-            <button type="button" onClick={() => setShowPlans(false)} className="w-full py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-white">Cerrar</button>
+        <div className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center bg-black/40 backdrop-blur-sm p-4 overflow-y-auto" onClick={() => setShowPlans(false)}>
+          <div className="liquid-glass w-full max-w-4xl rounded-3xl p-6 space-y-4 my-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-outfit text-xl font-bold text-slate-800 dark:text-white">Elige tu plan</h3>
+                {upgradeFeature && <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">{FEATURE_LABEL[upgradeFeature]} está disponible desde el plan {planById(FEATURE_MIN_PLAN[upgradeFeature]).name}.</p>}
+              </div>
+              <button type="button" onClick={() => setShowPlans(false)} aria-label="Cerrar" className="text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
+            </div>
+            <PlansPanel
+              currentPlan={account?.status === 'active' ? account.plan : undefined}
+              highlight={upgradeFeature ? FEATURE_MIN_PLAN[upgradeFeature] : undefined}
+              onChoose={(plan, months, total) => {
+                const msg = `Hola, quiero el plan ${planById(plan).name} por ${months} ${months === 1 ? 'mes' : 'meses'} ($${total} MXN)${account ? ` para mi cuenta ${account.email}` : ''}.`;
+                const wa = LANDING_CONFIG.whatsapp.replace(/\D/g, '');
+                if (wa) window.open(`https://wa.me/${wa.length === 10 ? '52' + wa : wa}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+                else showToastMsg('El pago en línea estará disponible muy pronto. Escríbenos y activamos tu plan manualmente.', 'info');
+              }}
+            />
           </div>
         </div>
       )}
@@ -4966,7 +4984,7 @@ export default function App() {
             {activeAssistant ? (
               <button type="button" data-testid="exit-assistant" onClick={exitAssistantMode} className="px-3.5 py-2 rounded-xl bg-emerald-100 text-emerald-700 text-xs font-bold border border-emerald-300">Asistente: {activeAssistant.name} · Salir</button>
             ) : (
-              <button type="button" data-testid="open-assistants" onClick={() => setIsAssistantsOpen(true)} className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-luxe-300 hover:text-amber-500 text-xs font-bold border border-slate-200/50 dark:border-white/5">Asistentes</button>
+              <button type="button" data-testid="open-assistants" onClick={() => hasFeature('assistants', account) ? setIsAssistantsOpen(true) : openPlans('assistants')} className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-luxe-300 hover:text-amber-500 text-xs font-bold border border-slate-200/50 dark:border-white/5">Asistentes</button>
             )}
             {!activeAssistant && <button
               onClick={() => setIsBackupModalOpen(true)}
@@ -5008,7 +5026,7 @@ export default function App() {
           items={(['dashboard', 'generator', 'agenda', 'finanzas', 'atlas', 'inventory', 'records'] as const).filter(tab => canUseModule(tab)).map(tab => ({
             id: tab,
             testid: `tab-${tab}`,
-            label: tab === 'generator' ? <><span className="hidden md:inline">Generador de Fichas</span><span className="md:hidden">Fichas</span></> : tab === 'inventory' ? <><span className="hidden md:inline">Gestión de Catálogo</span><span className="md:hidden">Catálogo</span></> : tab === 'dashboard' ? 'Tablero' : tab === 'agenda' ? 'Agenda' : tab === 'finanzas' ? 'Pagos' : tab === 'atlas' ? 'Atlas' : <><span className="hidden md:inline">Expedientes Clínicos</span><span className="md:hidden">Expedientes</span></>
+            label: lockedFeature(tab) ? <span className="inline-flex items-center gap-1">{tab === 'dashboard' ? 'Tablero' : tab === 'agenda' ? 'Agenda' : 'Pagos'}<Lock className="w-3 h-3 opacity-70" /></span> : tab === 'generator' ? <><span className="hidden md:inline">Generador de Fichas</span><span className="md:hidden">Fichas</span></> : tab === 'inventory' ? <><span className="hidden md:inline">Gestión de Catálogo</span><span className="md:hidden">Catálogo</span></> : tab === 'dashboard' ? 'Tablero' : tab === 'agenda' ? 'Agenda' : tab === 'finanzas' ? 'Pagos' : tab === 'atlas' ? 'Atlas' : <><span className="hidden md:inline">Expedientes Clínicos</span><span className="md:hidden">Expedientes</span></>
           }))}
         />
       </div>
@@ -5017,7 +5035,15 @@ export default function App() {
       <main key={activeTab} className="max-w-7xl mx-auto px-6 mt-8 tab-enter">
         
         {/* TAB 1: GENERADOR CLINICO */}
-        {activeTab === 'dashboard' && (
+        {lockedFeature(activeTab) && (
+          <div data-testid="upgrade-card" className="liquid-glass rounded-[32px] p-10 text-center space-y-4 max-w-xl mx-auto">
+            <div className="chip mx-auto w-fit"><Lock className="w-3 h-3" /> Disponible en {planById(FEATURE_MIN_PLAN[lockedFeature(activeTab)!]).name}</div>
+            <h2 className="font-outfit text-2xl font-bold text-slate-800 dark:text-white">{FEATURE_LABEL[lockedFeature(activeTab)!]}</h2>
+            <p className="text-sm text-slate-500 dark:text-luxe-300">Tu plan actual ({planById(account!.plan).name}) no incluye este módulo. Mejora tu plan para activarlo; tus datos se conservan.</p>
+            <button type="button" onClick={() => openPlans(lockedFeature(activeTab)!)} className="px-6 py-3 rounded-xl text-xs font-bold bg-slate-900 text-white">Ver planes</button>
+          </div>
+        )}
+        {!lockedFeature(activeTab) && activeTab === 'dashboard' && (
           <DashboardTab
             clients={agendaClients}
             appointments={agendaData.appointments}
@@ -5030,8 +5056,8 @@ export default function App() {
           />
         )}
         {activeTab === 'atlas' && <AtlasTab clinic="Xarixuri Cosmetología" catalogIngredients={ingredients} />}
-        {activeTab === 'agenda' && <AgendaTab clinic="Xarixuri Cosmetología" clients={agendaClients} data={agendaData} onChanged={() => {}} />}
-        {activeTab === 'finanzas' && (
+        {!lockedFeature(activeTab) && activeTab === 'agenda' && <AgendaTab clinic="Xarixuri Cosmetología" clients={agendaClients} data={agendaData} onChanged={() => {}} />}
+        {!lockedFeature(activeTab) && activeTab === 'finanzas' && (
           <FinanceTab clinic="Xarixuri Cosmetología" clients={agendaClients} appointments={agendaData.appointments} services={agendaData.services} data={financeData} onNotify={showToastMsg} />
         )}
         {activeTab === 'generator' && (

@@ -1,3 +1,4 @@
+import { PlansPanel } from './PlansPanel';
 import { CalendarDays, ClipboardList, CreditCard, FileHeart, Link2, ShieldCheck, Smartphone, Sparkles } from 'lucide-react';
 
 // Landing de ventas pública (se abre con ?landing). Solo muestra datos REALES de la app. Rellena LANDING_CONFIG
@@ -26,7 +27,7 @@ const FEATURES = [
 const FAQ = [
   { q: '¿Necesito instalar algo?', a: 'No. Funciona desde el navegador de tu computadora, tablet o celular. Tus clientas tampoco instalan nada: reciben un enlace.' },
   { q: '¿Mis datos y los de mis clientas están seguros?', a: 'Los datos personales de pacientes se guardan cifrados y la historia clínica que envía tu clienta por enlace viaja cifrada. Además tienes respaldos manuales y automáticos.' },
-  { q: '¿En cuántos dispositivos puedo usarla?', a: 'Cada licencia se puede activar en hasta 3 dispositivos y tus datos se sincronizan entre ellos.' },
+  { q: '¿En cuántos dispositivos puedo usarla?', a: 'Depende del plan: Esencial 1 dispositivo, Pro 3 y Clínica 6. Tus datos se sincronizan entre ellos.' },
   { q: '¿Puedo usar mis propios productos?', a: 'Sí. Las rutinas se arman con tu propio catálogo de productos, activos y precios.' },
   { q: '¿Mis asistentes pueden usarla?', a: 'Sí. Puedes crear asistentes con PIN y elegir qué módulos ven en el dispositivo de cabina.' }
 ];
@@ -51,7 +52,7 @@ export function LandingPage() {
         <h1 className="font-outfit text-4xl font-bold leading-tight md:text-5xl">Tus rutinas merecen verse tan bien como funcionan</h1>
         <p className="text-lg text-slate-600">Convierte la rutina que hoy mandas por chat en un plan visual que tu clienta sí sigue, y administra tu cabina —fichas, agenda y pagos— sin cambiar de aplicación.</p>
         <div className="flex flex-wrap justify-center gap-3 pt-2">
-          <a href={appUrl} className="rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 px-7 py-3 font-bold text-white shadow-md">Activar mi licencia</a>
+          <a href={appUrl} className="rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 px-7 py-3 font-bold text-white shadow-md">Probar 7 días gratis</a>
           {c.whatsapp && <a href={waUrl(c.whatsapp, `Hola, quiero información de ${c.brand}`)} target="_blank" rel="noopener noreferrer" className="rounded-2xl border border-emerald-600 px-7 py-3 font-bold text-emerald-700">Escríbenos por WhatsApp</a>}
         </div>
       </section>
@@ -76,14 +77,12 @@ export function LandingPage() {
         </section>
       )}
 
-      {c.price && (
-        <section className="mx-auto max-w-md px-5 py-10 text-center space-y-2" data-testid="landing-price">
-          {c.promo && <p className="rounded-full bg-amber-100 px-4 py-1 text-xs font-bold text-amber-700 inline-block">{c.promo}</p>}
-          <p className="font-outfit text-4xl font-bold">{c.price}</p>
-          {c.priceNote && <p className="text-sm text-slate-500">{c.priceNote}</p>}
-          <a href={appUrl} className="mt-3 inline-block rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 px-7 py-3 font-bold text-white">Comprar licencia</a>
-        </section>
-      )}
+      <section className="mx-auto max-w-5xl px-5 py-10 space-y-5" id="precios" data-testid="landing-price">
+        <h2 className="text-center font-outfit text-2xl font-bold">Planes simples, sin letra chiquita</h2>
+        {c.promo && <p className="text-center"><span className="rounded-full bg-amber-100 px-4 py-1 text-xs font-bold text-amber-700">{c.promo}</span></p>}
+        <PlansPanel />
+        <div className="text-center"><a href={appUrl} className="inline-block rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 px-7 py-3 font-bold text-white">Empezar mi prueba gratis</a></div>
+      </section>
 
       <section className="mx-auto max-w-2xl px-5 py-10 space-y-3">
         <h2 className="text-center font-outfit text-2xl font-bold">Preguntas frecuentes</h2>

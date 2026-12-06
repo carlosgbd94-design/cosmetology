@@ -92,3 +92,14 @@ Recomendación: Stripe como principal; mantener PayPal como secundario en el per
 - Confirmar nombres y precios de los planes (puedes cambiar los sugeridos).
 - Cuenta de Stripe (verificación de identidad) y de Resend; dominio.
 - Decidir si el modo "solo lectura" tras la prueba dura 30 días.
+
+## 9. Precios definidos (2026-12-06, en `src/plans.ts`)
+Más bajos que la referencia (SkinDesk 297 / 447 / 897) para entrar competitivos; el costo variable por clienta es de pocos pesos (hosting + mensajes).
+
+| Plan | Mensual | 3 meses (-8%) | 6 meses (-15%) | 12 meses (-22%) |
+|---|---|---|---|---|
+| Esencial (1 dispositivo) | $149 | $411 | $761 | $1,395 |
+| Pro (3 dispositivos, agenda, pagos, tablero) | $299 | $825 | $1,527 | $2,799 |
+| Clínica (6 dispositivos, asistentes) | $599 | $1,653 | $3,058 | $5,607 |
+
+Pendiente: confirmar IVA incluido con contador; los recordatorios automáticos se anuncian como "próximamente".

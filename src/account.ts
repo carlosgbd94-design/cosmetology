@@ -58,9 +58,17 @@ let notifier: ((msg: string) => void) | null = null;
 let lastNotice = 0;
 export const setReadOnlyNotifier = (fn: ((msg: string) => void) | null) => { notifier = fn; };
 
+// Escrituras de sistema (sembrado y sincronización): descargan datos del servidor aunque la cuenta
+// esté en solo lectura. Las ediciones del usuario siguen bloqueadas.
+let systemWrites = 0;
+export async function withSystemWrites<T>(fn: () => Promise<T>): Promise<T> {
+  systemWrites++;
+  try { return await fn(); } finally { systemWrites--; }
+}
+
 /** Llamar antes de cualquier escritura. Lanza ReadOnlyError (y avisa una vez cada pocos segundos). */
 export function assertWritable() {
-  if (!isReadOnly()) return;
+  if (systemWrites > 0 || !isReadOnly()) return;
   if (notifier && Date.now() - lastNotice > 4000) {
     lastNotice = Date.now();
     notifier('Modo solo lectura: tu prueba terminó. Activa un plan para volver a editar.');
