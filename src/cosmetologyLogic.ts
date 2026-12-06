@@ -139,6 +139,86 @@ export function analyzePrescriptionSafety(prescriptions: Prescription[]): Active
   return alerts;
 }
 
+// ---- Alergias referidas vs. activos del producto ----
+const normalizeText = (t: string) => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+// Equivalencias comunes entre lo que la clienta refiere y como aparece en la formula (INCI en espanol/ingles)
+const ALLERGEN_SYNONYMS: Record<string, string[]> = {
+  fragancia: ['fragancia', 'fragrance', 'parfum', 'perfume', 'linalool', 'limonene', 'geraniol'],
+  perfume: ['fragancia', 'fragrance', 'parfum', 'perfume', 'linalool', 'limonene', 'geraniol'],
+  latex: ['latex', 'caucho'],
+  nuez: ['nuez', 'nut', 'almendra', 'almond', 'prunus amygdalus'],
+  nueces: ['nuez', 'nut', 'almendra', 'almond', 'prunus amygdalus'],
+  almendra: ['almendra', 'almond', 'prunus amygdalus'],
+  lanolina: ['lanolina', 'lanolin'],
+  parabeno: ['paraben', 'parabeno'],
+  sulfato: ['sulfate', 'sulfato'],
+  salicilato: ['salicil', 'salicylic'],
+  aspirina: ['salicil', 'salicylic'],
+  propoleo: ['propol'],
+  miel: ['miel', 'honey', 'mel '],
+  soya: ['soy', 'soja'],
+  avena: ['avena', 'oat'],
+  vitaminac: ['ascorb', 'vitamina c'],
+  retinoide: ['retin', 'adapaleno', 'tretinoina'],
+  alcohol: ['alcohol'],
+  coco: ['coco', 'cocos nucifera', 'cocoyl'],
+  aloe: ['aloe'],
+  manzanilla: ['manzanilla', 'chamomilla', 'chamomile'],
+  rosa: ['rosa ', 'rosa damascena', 'rose ']
+};
+
+const NO_ALLERGY_WORDS = ['ninguna', 'ninguno', 'no', 'na', 'n/a', 'sin alergias', 'niega', 'ninguna conocida', 'no refiere', 'no aplica'];
+
+export function parseAllergyList(...sources: any[]): string[] {
+  const out: string[] = [];
+  for (const src of sources) {
+    for (const item of parseStringList(src)) {
+      item.split(/[;\n,]| y /i).forEach(piece => {
+        const clean = piece.replace(/^(alergia|alergico|alergica|reaccion)\s+(a|al|a la|a los|a las)?\s*/i, '').trim();
+        const n = normalizeText(clean);
+        if (n.length >= 3 && !NO_ALLERGY_WORDS.includes(n) && !out.some(o => normalizeText(o) === n)) out.push(clean);
+      });
+    }
+  }
+  return out;
+}
+
+export interface AllergyAlert {
+  allergen: string;
+  productName: string;
+  matchedTerm: string;
+}
+
+export interface ProductLike {
+  name: string;
+  brandLine?: string;
+  productType?: string;
+  activeIngredients?: string;
+}
+
+// Cruza las alergias referidas con nombre, marca y activos de cada producto
+export function findAllergyConflicts(allergies: string[], products: ProductLike[]): AllergyAlert[] {
+  const alerts: AllergyAlert[] = [];
+  if (allergies.length === 0) return alerts;
+  for (const prod of products) {
+    if (!prod || !prod.name) continue;
+    const actives = parseStringList(prod.activeIngredients).join(' ');
+    const haystack = normalizeText(`${prod.name} ${prod.brandLine || ''} ${prod.productType || ''} ${actives}`) + ' ';
+    for (const allergen of allergies) {
+      const na = normalizeText(allergen);
+      const compact = na.replace(/[^a-z]/g, '');
+      const singular = na.endsWith('s') && na.length > 4 ? na.slice(0, -1) : na;
+      const terms = new Set<string>([na, singular, ...(ALLERGEN_SYNONYMS[compact] || []), ...(ALLERGEN_SYNONYMS[singular.replace(/[^a-z]/g, '')] || [])]);
+      const hit = [...terms].find(t => t.length >= 3 && haystack.includes(t));
+      if (hit && !alerts.some(a => a.allergen === allergen && a.productName === prod.name)) {
+        alerts.push({ allergen, productName: prod.name, matchedTerm: hit.trim() });
+      }
+    }
+  }
+  return alerts;
+}
+
 // Generador de Rutina Domiciliaria Sugerida basada en el Biotipo y Condición
 export function generateSuggestedHomeRoutine(biotype: string, conditionsStr: string, availableProducts: Product[]): Partial<Prescription>[] {
   const bio = (biotype || '').toLowerCase();

@@ -16,7 +16,7 @@ import {
   Save, Search, Sparkles, Sun, Trash2, User, UserCheck, Wand2, Bug, MessageSquare, X, Send, Edit, Pencil, Eye, AlertTriangle, Check, ShieldAlert, ShieldCheck, Calendar, Droplets, Key, CreditCard, Maximize2, GripVertical
 } from 'lucide-react';
 import { sendManualReport } from './errorHandler';
-import { LAYERING_CATEGORIES, getLayerOrder, analyzePrescriptionSafety, generateSuggestedHomeRoutine, parseStringList, getDefaultDosageInstructions, getDefaultApplicationFrequency } from './cosmetologyLogic';
+import { LAYERING_CATEGORIES, getLayerOrder, analyzePrescriptionSafety, generateSuggestedHomeRoutine, parseStringList, parseAllergyList, findAllergyConflicts, getDefaultDosageInstructions, getDefaultApplicationFrequency } from './cosmetologyLogic';
 import { BeforeAfterSlider, parseImageList, serializeImageList } from './BeforeAfterSlider';
 import { BackupModal } from './BackupModal';
 import { TrashModal } from './TrashModal';
@@ -5537,6 +5537,20 @@ export default function App() {
                   {/* Banner de Alertas Clínicas de Seguridad e Incompatibilidad de Activos */}
                   {(() => {
                     const alerts = analyzePrescriptionSafety(prescriptionsList);
+                    findAllergyConflicts(
+                      parseAllergyList(patientForm.allergies, patientForm.allergiesCosmetics),
+                      prescriptionsList.map(pr => ({
+                        name: pr.customProductName || pr.productDetails?.name || '',
+                        brandLine: pr.customBrand || pr.productDetails?.brandLine,
+                        productType: pr.productDetails?.productType,
+                        activeIngredients: pr.customActiveIngredients || pr.productDetails?.activeIngredients
+                      }))
+                    ).forEach(c => alerts.unshift({
+                      severity: 'danger',
+                      title: `Alergia referida: ${c.allergen}`,
+                      message: `«${c.productName}» contiene «${c.matchedTerm}». Confirma con la clienta o sustituye el producto.`,
+                      activesInvolved: [c.matchedTerm]
+                    }));
                     if (alerts.length === 0) return null;
                     return (
                       <div className="space-y-2 animate-fade-in">
@@ -6157,6 +6171,30 @@ export default function App() {
                       </p>
                     )}
                   </div>
+
+                  {/* Alerta: alergias referidas vs. productos de la rutina */}
+                  {(() => {
+                    const allergyList = parseAllergyList(patientForm.allergies, patientForm.allergiesCosmetics);
+                    if (allergyList.length === 0) return null;
+                    const chosen = editableRoutineSteps.map((step, i) => {
+                      const sel = routineStepSelections[`${selectedRoutineTx}_${selectedRoutineTime}_${i}`];
+                      const prod = sel && sel !== 'default' ? products.find(p => p.id === sel) : getMatchingProductsForStep(step)[0];
+                      return prod ? { name: prod.name, brandLine: prod.brandLine, productType: prod.productType, activeIngredients: prod.activeIngredients } : { name: step.defaultProductName, brandLine: step.defaultBrand, activeIngredients: step.defaultActiveIngredients };
+                    });
+                    const conflicts = findAllergyConflicts(allergyList, chosen);
+                    if (conflicts.length === 0) return null;
+                    return (
+                      <div data-testid="routine-allergy-alert" className="p-3.5 rounded-xl border bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300 text-xs flex items-start gap-3">
+                        <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <span className="font-bold block">Posible reacción alérgica: revisa estos productos antes de cargar la rutina</span>
+                          {conflicts.map((c, i) => (
+                            <p key={i}>• <strong>{c.productName}</strong> contiene «{c.matchedTerm}» y la clienta refiere alergia a «{c.allergen}».</p>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   <div className="space-y-4 divide-y divide-slate-200/10">
                     {(() => {
