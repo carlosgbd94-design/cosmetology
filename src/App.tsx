@@ -664,6 +664,7 @@ export default function App() {
 
   // State PDF choice modal
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
+  const [pdfPreview, setPdfPreview] = useState<{ url: string; title: string; fileName: string } | null>(null);
 
   // Bug Report Modal State
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
@@ -2487,9 +2488,16 @@ export default function App() {
   // ----------------------------------------------------
   // PDF VECTOR COMPILER (@react-pdf/renderer)
   // ----------------------------------------------------
-  const triggerPdfDownload = async (type: 'ficha' | 'receta', customPatient?: Patient, customConsultation?: Consultation) => {
+  const closePdfPreview = () => {
+    setPdfPreview(prev => {
+      if (prev) URL.revokeObjectURL(prev.url);
+      return null;
+    });
+  };
+
+  const triggerPdfDownload = async (type: 'ficha' | 'receta', customPatient?: Patient, customConsultation?: Consultation, preview = false) => {
     setIsPdfModalOpen(false);
-    showToastMsg('Compilando expediente en PDF...', 'success');
+    showToastMsg(preview ? 'Preparando vista previa...' : 'Compilando expediente en PDF...', 'success');
 
     try {
       const activePatient: Patient = customPatient || {
@@ -2529,10 +2537,19 @@ export default function App() {
       const doc = <ClinicalReportPDF patient={activePatient} consultation={activeConsultation} type={type} />;
       const blob = await pdf(doc).toBlob();
       const url = URL.createObjectURL(blob);
-      
+      const fileName = `${type === 'ficha' ? 'Ficha_Clinica' : 'Receta_Apoyo'}_${activePatient.firstNameEncrypted}_${activeConsultation.id}.pdf`;
+
+      if (preview) {
+        setPdfPreview(prev => {
+          if (prev) URL.revokeObjectURL(prev.url);
+          return { url, title: `${type === 'ficha' ? 'Ficha Clínica' : 'Receta de Apoyo'} · ${activeConsultation.id}`, fileName };
+        });
+        return;
+      }
+
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${type === 'ficha' ? 'Ficha_Clinica' : 'Receta_Apoyo'}_${activePatient.firstNameEncrypted}_${activeConsultation.id}.pdf`;
+      link.download = fileName;
       link.click();
     } catch (e) {
       console.error(e);
@@ -7085,6 +7102,13 @@ export default function App() {
                                     {/* Action Buttons per Visit */}
                                     <div className="flex items-center gap-2 self-end md:self-auto">
                                       <button
+                                        onClick={() => triggerPdfDownload('ficha', pat, consultation, true)}
+                                        className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-600 dark:text-luxe-300 transition-colors"
+                                        title="Ver Ficha Clínica (vista previa, sin descargar)"
+                                      >
+                                        <Search className="w-4 h-4" />
+                                      </button>
+                                      <button
                                         onClick={() => triggerPdfDownload('ficha', pat, consultation)}
                                         className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-600 dark:text-luxe-300 transition-colors"
                                         title="Descargar Ficha Técnica PDF"
@@ -7163,6 +7187,21 @@ export default function App() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Vista previa de PDF */}
+      {pdfPreview && (
+        <div className="fixed inset-0 z-[110] flex flex-col bg-black/85 p-3 sm:p-6">
+          <div className="flex items-center justify-between gap-3 pb-3 text-white">
+            <h3 className="font-outfit text-sm sm:text-base font-bold truncate">{pdfPreview.title}</h3>
+            <div className="flex items-center gap-2 shrink-0">
+              <a href={pdfPreview.url} download={pdfPreview.fileName} className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold">Descargar</a>
+              <a href={pdfPreview.url} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold">Abrir en pestaña</a>
+              <button type="button" onClick={closePdfPreview} className="p-2 rounded-xl bg-white/10 hover:bg-white/20" title="Cerrar"><X className="w-4 h-4" /></button>
+            </div>
+          </div>
+          <iframe src={pdfPreview.url} title={pdfPreview.title} className="flex-1 w-full rounded-2xl bg-white" />
         </div>
       )}
 
