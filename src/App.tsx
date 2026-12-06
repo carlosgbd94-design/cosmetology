@@ -11,6 +11,7 @@ import { RoutinePDF } from './RoutinePDF';
 import { AgendaTab, useAgendaData, ClientRef } from './AgendaTab';
 import { FinanceTab, useFinanceData } from './FinanceTab';
 import { DashboardTab } from './DashboardTab';
+import { AtlasTab } from './AtlasTab';
 import { RoutineShareModal, IntakeLinkModal, buildRoutinePayload } from './ShareModals';
 import { pdf } from '@react-pdf/renderer';
 import Fuse from 'fuse.js';
@@ -554,7 +555,7 @@ export default function App() {
     }
   });
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const [activeTab, setActiveTab] = useState<'generator' | 'inventory' | 'records' | 'dashboard' | 'agenda' | 'finanzas'>('generator');
+  const [activeTab, setActiveTab] = useState<'generator' | 'inventory' | 'records' | 'dashboard' | 'agenda' | 'finanzas' | 'atlas'>('generator');
   const [syncStatus, setSyncStatus] = useState<'online' | 'local' | 'syncing'>('online');
 
   // Master Catalogs & Data lists
@@ -4795,9 +4796,9 @@ export default function App() {
           </div>
 
           <div className="flex w-full md:w-auto bg-slate-100 dark:bg-white/5 border border-slate-200/30 dark:border-white/5 p-1 rounded-2xl">
-            {(['dashboard', 'generator', 'agenda', 'finanzas', 'inventory', 'records'] as const).map(tab => (
+            {(['dashboard', 'generator', 'agenda', 'finanzas', 'atlas', 'inventory', 'records'] as const).map(tab => (
               <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 md:flex-none px-5 py-2 rounded-xl text-xs font-semibold transition-all ${activeTab === tab ? 'bg-white text-slate-800 dark:bg-white/10 dark:text-white shadow-sm' : 'text-slate-500 dark:text-luxe-300'}`}>
-                {tab === 'generator' ? 'Generador de Fichas' : tab === 'inventory' ? 'Gestión de Catálogo' : tab === 'dashboard' ? 'Tablero' : tab === 'agenda' ? 'Agenda' : tab === 'finanzas' ? 'Pagos' : 'Expedientes Clínicos'}
+                {tab === 'generator' ? 'Generador de Fichas' : tab === 'inventory' ? 'Gestión de Catálogo' : tab === 'dashboard' ? 'Tablero' : tab === 'agenda' ? 'Agenda' : tab === 'finanzas' ? 'Pagos' : tab === 'atlas' ? 'Atlas' : 'Expedientes Clínicos'}
               </button>
             ))}
           </div>
@@ -4847,6 +4848,7 @@ export default function App() {
             onGo={setActiveTab}
           />
         )}
+        {activeTab === 'atlas' && <AtlasTab clinic="Xarixuri Cosmetología" catalogIngredients={ingredients} />}
         {activeTab === 'agenda' && <AgendaTab clinic="Xarixuri Cosmetología" clients={agendaClients} data={agendaData} onChanged={() => {}} />}
         {activeTab === 'finanzas' && (
           <FinanceTab clinic="Xarixuri Cosmetología" clients={agendaClients} appointments={agendaData.appointments} services={agendaData.services} data={financeData} onNotify={showToastMsg} />
