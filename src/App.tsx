@@ -13,6 +13,7 @@ import { FinanceTab, useFinanceData } from './FinanceTab';
 import { DashboardTab } from './DashboardTab';
 import { AtlasTab } from './AtlasTab';
 import { AssistantsModal } from './AssistantsModal';
+import { readPhotos, savePhoto, fileToThumb } from './productPhotos';
 import { Assistant, AppModule, getActiveAssistantId, readAssistants, setActiveAssistantId, checkOwnerPin } from './assistants';
 import { RoutineShareModal, IntakeLinkModal, buildRoutinePayload } from './ShareModals';
 import { pdf } from '@react-pdf/renderer';
@@ -2582,6 +2583,7 @@ export default function App() {
           dateLabel={new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })}
           prescriptions={prescriptionsList}
           notes={patientForm.recommendations || ''}
+          photos={readPhotos()}
         />
       );
       const blob = await pdf(doc).toBlob();
@@ -3034,6 +3036,8 @@ export default function App() {
     defaultActions: string;
     dosageInstructions: string;
     applicationFrequency: string;
+    quantity?: string; // Cantidad por aplicación (p. ej., "2 gotas", "tamaño de un chícharo")
+    waitMin?: string;  // Minutos de espera antes del siguiente paso
   }
 
   const ESTABLISHED_ROUTINES: Record<string, { Dia: RoutineStepTemplate[]; Noche: RoutineStepTemplate[] }> = {
@@ -4282,6 +4286,17 @@ export default function App() {
   const [dropTarget, setDropTarget] = useState<number | null>(null); // índice de fase, -1 = zona "nueva fase"
   const [armedProductId, setArmedProductId] = useState<string | null>(null); // alternativa táctil: tocar y colocar
   const [paletteQuery, setPaletteQuery] = useState('');
+  const [productPhotos, setProductPhotos] = useState<Record<string, string>>(readPhotos);
+  const handlePhotoUpload = async (productId: string, file: File | undefined) => {
+    if (!file) return;
+    try {
+      savePhoto(productId, await fileToThumb(file));
+      setProductPhotos(readPhotos());
+      showToastMsg('Foto del producto guardada.', 'success');
+    } catch (e: any) { showToastMsg(e?.message || 'No se pudo guardar la foto.', 'error'); }
+  };
+  const composeStepInstructions = (step: RoutineStepTemplate) =>
+    [step.dosageInstructions, step.quantity && `Cantidad: ${step.quantity}`, step.waitMin && `Esperar ${step.waitMin} min antes del siguiente paso`].filter(Boolean).join('. ');
 
   // Reasigna los productos elegidos por fase cuando cambia el orden o se elimina una fase.
   // order[nuevoIndice] = indiceAnterior (o null si es una fase nueva).
@@ -4409,7 +4424,7 @@ export default function App() {
         consultationId: patientForm.id || 'TEMP',
         productId: pId,
         timeOfDay: selectedRoutineTime === 'Dia' ? 'Dia' : 'Noche',
-        dosageInstructions: step.dosageInstructions,
+        dosageInstructions: composeStepInstructions(step),
         applicationFrequency: step.applicationFrequency,
         stepName: step.stepName,
         customProductName: pName,
@@ -6359,6 +6374,12 @@ export default function App() {
                             className={`shrink-0 w-40 cursor-grab active:cursor-grabbing select-none rounded-xl border p-2 text-left transition-all bg-white dark:bg-white/5 ${armedProductId === p.id ? 'border-amber-500 ring-2 ring-amber-500/40' : 'border-slate-200/60 dark:border-white/10 hover:border-amber-500/50'}`}
                             title="Arrastra a una fase de la rutina"
                           >
+                            <div className="relative mb-1 h-14 w-full overflow-hidden rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center">
+                              {productPhotos[p.id] ? <img src={productPhotos[p.id]} alt={p.name} draggable={false} className="h-full w-full object-cover" /> : <span className="text-[9px] text-slate-400">Sin foto</span>}
+                              <label className="absolute bottom-0.5 right-0.5 cursor-pointer rounded-md bg-white/90 px-1.5 py-0.5 text-[9px] font-bold text-amber-700 shadow" onClick={e => e.stopPropagation()} title="Subir foto del producto">
+                                📷<input type="file" accept="image/*" data-photo-input={p.id} className="hidden" onChange={e => { void handlePhotoUpload(p.id, e.target.files?.[0]); e.target.value = ''; }} />
+                              </label>
+                            </div>
                             <span className="block text-[8px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 truncate">{p.productType || 'Producto'}</span>
                             <span className="block text-[11px] font-bold text-slate-800 dark:text-white truncate">{p.name}</span>
                             <span className="block text-[9px] text-slate-400 truncate">{p.brandLine}</span>
@@ -6499,9 +6520,12 @@ export default function App() {
                                 )}
                               </div>
 
-                              <div className="pl-0.5 space-y-0.5">
+                              <div className="pl-0.5 space-y-0.5 flex items-center gap-2">
+                                {autoProduct && productPhotos[autoProduct.id] && <img src={productPhotos[autoProduct.id]} alt={prodName} data-testid="step-photo" className="h-10 w-10 rounded-lg border border-slate-200 object-cover shrink-0" />}
+                                <div className="space-y-0.5">
                                 <h4 className="text-xs font-bold text-slate-800 dark:text-white">{prodName}</h4>
                                 <p className="text-[10px] text-slate-400 italic">{prodBrand} - {prodActives}</p>
+                                </div>
                               </div>
                             </div>
                             
@@ -6526,6 +6550,16 @@ export default function App() {
                                   className="smart-input w-full text-xs py-1 px-2 text-slate-700 dark:text-luxe-200"
                                   placeholder="Indicación..."
                                 />
+                              </div>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <div>
+                                  <label className="text-[9px] font-bold text-slate-400 dark:text-luxe-400 uppercase tracking-wider block">Cantidad</label>
+                                  <input type="text" data-testid={`step-qty-${idx}`} value={step.quantity || ''} onChange={e => handleUpdateStepInRoutine(idx, 'quantity', e.target.value)} className="smart-input w-full text-xs py-1 px-2" placeholder="2 gotas..." />
+                                </div>
+                                <div>
+                                  <label className="text-[9px] font-bold text-slate-400 dark:text-luxe-400 uppercase tracking-wider block">Espera (min)</label>
+                                  <input type="number" min={0} data-testid={`step-wait-${idx}`} value={step.waitMin || ''} onChange={e => handleUpdateStepInRoutine(idx, 'waitMin', e.target.value)} className="smart-input w-full text-xs py-1 px-2" placeholder="1" />
+                                </div>
                               </div>
                             </div>
 
@@ -7610,7 +7644,7 @@ export default function App() {
       {isRoutineShareOpen && (
         <RoutineShareModal
           onClose={() => setIsRoutineShareOpen(false)}
-          payload={buildRoutinePayload(prescriptionsList, 'Xarixuri Cosmetología', (patientForm.firstName || 'clienta').trim(), patientForm.recommendations || '')}
+          payload={buildRoutinePayload(prescriptionsList, 'Xarixuri Cosmetología', (patientForm.firstName || 'clienta').trim(), patientForm.recommendations || '', productPhotos)}
           patientKey={patientForm.id || selectedPatientId || `${patientForm.firstName}-${patientForm.phone}` || 'borrador'}
           phone={patientForm.phone}
         />

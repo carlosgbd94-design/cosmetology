@@ -32,9 +32,10 @@ interface Props {
   dateLabel: string;
   prescriptions: Prescription[];
   notes?: string;
+  photos?: Record<string, string>;
 }
 
-export const RoutinePDF: React.FC<Props> = ({ clinicName, logoUrl, patientName, dateLabel, prescriptions, notes }) => {
+export const RoutinePDF: React.FC<Props> = ({ clinicName, logoUrl, patientName, dateLabel, prescriptions, notes, photos = {} }) => {
   const sorted = [...prescriptions].sort((a, b) =>
     getLayerOrder(a.stepName || a.customProductName || '') - getLayerOrder(b.stepName || b.customProductName || ''));
   const am = sorted.filter(p => p.timeOfDay === 'Dia' || p.timeOfDay === 'Dia y Noche');
@@ -47,6 +48,7 @@ export const RoutinePDF: React.FC<Props> = ({ clinicName, logoUrl, patientName, 
     return (
       <View key={`${p.id}-${i}`} style={styles.step} wrap={false}>
         <Text style={styles.num}>{String(i + 1)}</Text>
+        {p.productId && photos[p.productId] ? <Image src={photos[p.productId]} style={{ width: 40, height: 40, borderRadius: 4, marginRight: 9, objectFit: 'cover' }} /> : null}
         <View style={{ flex: 1 }}>
           <Text style={styles.phase}>{p.stepName || 'Paso'}</Text>
           <Text style={styles.prod}>{name}</Text>

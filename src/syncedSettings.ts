@@ -25,7 +25,8 @@ const FLAT_KEYS: Record<string, string> = {
   booking_token: 'dermatique_booking_token',
   routine_tokens: 'dermatique_routine_tokens',
   assistants: 'dermatique_assistants',
-  owner_pin: 'dermatique_owner_pin'
+  owner_pin: 'dermatique_owner_pin',
+  product_photos: 'dermatique_product_photos'
 };
 
 type Meta = Record<string, string>; // clave -> updatedAt ISO de la última edición local conocida

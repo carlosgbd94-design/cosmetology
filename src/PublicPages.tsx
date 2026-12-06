@@ -21,7 +21,7 @@ const NotFound = () => (
 );
 
 // ───────────────────────── Portal de rutina ─────────────────────────
-export interface RoutineStepPublic { phase: string; product: string; brand: string; actives: string; how: string; freq: string }
+export interface RoutineStepPublic { phase: string; product: string; brand: string; actives: string; how: string; freq: string; photo?: string }
 export interface RoutinePayload { clinic: string; name: string; am: RoutineStepPublic[]; pm: RoutineStepPublic[]; notes?: string; clinicPhone?: string; updatedAt: string }
 
 export function RoutinePortalPage({ token }: { token: string }) {
@@ -82,6 +82,7 @@ export function RoutinePortalPage({ token }: { token: string }) {
                 <li key={k} className={`rounded-2xl border bg-white p-4 shadow-sm transition-all ${done[k] ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200'}`}>
                   <div className="flex items-start gap-3">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-sm font-bold text-amber-700">{i + 1}</span>
+                    {s.photo && <img src={s.photo} alt={s.product} data-testid="portal-photo" className="h-16 w-16 shrink-0 rounded-xl border border-slate-200 object-cover" />}
                     <div className="flex-1 space-y-0.5">
                       <p className="text-[10px] font-bold uppercase tracking-widest text-amber-600">{s.phase}</p>
                       <p className="font-bold leading-tight">{s.product}</p>

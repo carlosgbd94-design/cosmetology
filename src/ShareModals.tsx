@@ -51,7 +51,7 @@ function LinkBox({ url, whatsappText, phone }: { url: string; whatsappText: stri
 }
 
 // ───────── Enlace de la rutina (portal de la clienta) ─────────
-export function buildRoutinePayload(prescriptions: Prescription[], clinic: string, name: string, notes: string): RoutinePayload {
+export function buildRoutinePayload(prescriptions: Prescription[], clinic: string, name: string, notes: string, photos: Record<string, string> = {}): RoutinePayload {
   const sorted = [...prescriptions].sort((a, b) => getLayerOrder(a.stepName || a.customProductName || '') - getLayerOrder(b.stepName || b.customProductName || ''));
   const toStep = (p: Prescription): RoutineStepPublic => ({
     phase: p.stepName || 'Paso',
@@ -59,7 +59,8 @@ export function buildRoutinePayload(prescriptions: Prescription[], clinic: strin
     brand: p.customBrand || p.productDetails?.brandLine || '',
     actives: p.customActiveIngredients || parseStringList(p.productDetails?.activeIngredients).join(', '),
     how: p.dosageInstructions || '',
-    freq: p.applicationFrequency || ''
+    freq: p.applicationFrequency || '',
+    photo: p.productId ? photos[p.productId] : undefined
   });
   return {
     clinic, name, notes,
