@@ -20,8 +20,8 @@ c = await post('/billing/checkout', { licenseKey: key, plan: 'pro', months: 5 })
 c = await post('/billing/checkout', { licenseKey: 'DERM-NOPE', plan: 'pro', months: 3 }); ok('clave inexistente rechazada', !c.ok);
 const calls = await (await fetch('http://localhost:8789/calls')).json();
 const pay = calls.find(x => x.body.mode === 'payment'); const sub = calls.find(x => x.body.mode === 'subscription');
-ok('pago único: amount 279900 mxn + oxxo', pay.body['line_items[0][price_data][unit_amount]'] === '279900' && pay.body['payment_method_types[1]'] === 'oxxo' && pay.body.customer_creation === 'always', JSON.stringify(pay.body));
-ok('suscripción: recurring month, solo tarjeta', sub.body['line_items[0][price_data][recurring][interval]'] === 'month' && !sub.body['payment_method_types[1]']);
+ok('pago único: amount 279900 mxn + oxxo', pay.body['line_items[0][price_data][unit_amount]'] === '279900' && pay.body['allowed_payment_method_types[1]'] === 'oxxo' && pay.body.customer_creation === 'always', JSON.stringify(pay.body));
+ok('suscripción: recurring month, solo tarjeta', sub.body['line_items[0][price_data][recurring][interval]'] === 'month' && !sub.body['allowed_payment_method_types[1]']);
 ok('auth Bearer con la llave secreta', pay.auth === 'Bearer sk_test_mock');
 
 // Webhook: firma

@@ -485,9 +485,9 @@ async function handleCheckout(request, env, corsHeaders) {
   if (months === 1) {
     price_data.recurring = { interval: 'month' };
     params.subscription_data = { metadata: meta };
-    params.payment_method_types = ['card'];
+    params.allowed_payment_method_types = ['card'];
   } else {
-    params.payment_method_types = ['card', 'oxxo'];
+    params.allowed_payment_method_types = ['card', 'oxxo'];
     params.payment_intent_data = { metadata: meta };
     if (!acc.stripe_customer_id) params.customer_creation = 'always';
   }
@@ -557,12 +557,18 @@ async function handleStripeWebhook(request, env, corsHeaders) {
     }
     case 'invoice.paid': {
       if (!obj.customer) break;
-      const rows = await tursoQuery(env, `SELECT id, plan FROM accounts WHERE stripe_customer_id = ?`, [obj.customer]);
-      if (!rows.length) break;
+      const sub = (obj.subscription_details || (obj.parent && obj.parent.subscription_details) || {}).metadata || {};
+      let rows = await tursoQuery(env, `SELECT id, plan FROM accounts WHERE stripe_customer_id = ?`, [obj.customer]);
+      // invoice.paid puede llegar antes que checkout.session.completed (aún sin cliente guardado): se busca por la cuenta de la suscripción.
+      if (!rows.length && sub.account_id) {
+        rows = await tursoQuery(env, `SELECT id, plan FROM accounts WHERE id = ?`, [sub.account_id]);
+        if (rows.length) await tursoQuery(env, `UPDATE accounts SET stripe_customer_id = ? WHERE id = ?`, [obj.customer, rows[0].id]);
+      }
+      // Sin cuenta todavía: se responde error (sin marcar el evento) para que Stripe lo reintente.
+      if (!rows.length) return json({ ok: false, error: 'account_not_found_yet' }, corsHeaders, 503);
       const line = obj.lines && obj.lines.data && obj.lines.data[0];
       const periodEnd = line && line.period && line.period.end ? line.period.end * 1000 : 0;
       if (!periodEnd) break;
-      const sub = (obj.subscription_details || (obj.parent && obj.parent.subscription_details) || {}).metadata || {};
       const plan = PLAN_PRICES[sub.plan] ? sub.plan : rows[0].plan;
       await tursoQuery(env, `UPDATE accounts SET plan = ?, paid_until = ?, canceled_at = NULL WHERE id = ?`,
         [plan, new Date(periodEnd + SUB_GRACE_DAYS * DAY_MS).toISOString(), rows[0].id]);

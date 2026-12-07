@@ -1,0 +1,15 @@
+name = "dermatique-license-worker"
+main = "license-worker.js"
+compatibility_date = "2026-01-01"
+
+# Conserva las variables y secretos ya configurados en el dashboard (TURSO_URL, TURSO_TOKEN, PAYPAL_*, etc.).
+keep_vars = true
+
+[vars]
+APP_URL = "https://carlosgbd94-design.github.io/cosmetology/"
+MAIL_FROM = "Skinara <onboarding@resend.dev>"
+CLINIC_TZ = "America/Mexico_City"
+
+# Recordatorios automáticos de cita (cada 15 minutos). Requiere RESEND_API_KEY.
+[triggers]
+crons = ["*/15 * * * *"]
