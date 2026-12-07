@@ -1227,25 +1227,6 @@ export default function App() {
     }
   }, []);
 
-  // PayPal Hosted Buttons Renderer Effect
-  useEffect(() => {
-    if (!isLogged) {
-      const renderTimer = setTimeout(() => {
-        const container = document.getElementById('paypal-container-E8TGNWX7MLLJE');
-        if (container && (window as any).paypal?.HostedButtons) {
-          container.innerHTML = '';
-          try {
-            (window as any).paypal.HostedButtons({
-              hostedButtonId: "E8TGNWX7MLLJE",
-            }).render("#paypal-container-E8TGNWX7MLLJE");
-          } catch(e) {
-            console.warn('PayPal hosted button initialization:', e);
-          }
-        }
-      }, 300);
-      return () => clearTimeout(renderTimer);
-    }
-  }, [isLogged]);
 
   // Sync state between network status. Reconectar solo actualizaba la etiqueta ("Local" -> "En
   // línea") pero nunca volvía a intentar subir lo editado mientras estuvo offline: si el
@@ -1568,7 +1549,7 @@ export default function App() {
         showToastMsg('Licencia Profesional Validada.', 'success');
         bootstrapSystem();
       } else {
-        setLoginError('Licencia no válida o expirada. Verifica la clave o adquiere una en PayPal.');
+        setLoginError('Licencia no válida o expirada. Verifica la clave o contacta a soporte.');
       }
     } catch (err) {
       console.error(err);
@@ -4914,10 +4895,6 @@ export default function App() {
             {loginMode === 'key' ? 'Entrar con mi correo' : 'Tengo una clave de licencia'}
           </button>
 
-          <div className="border-t border-white/10 pt-4 text-center space-y-3 w-full" style={{ writingMode: 'horizontal-tb' }}>
-            <p className="text-xs font-bold text-slate-200">Adquirir Licencia Profesional vía PayPal:</p>
-            <div id="paypal-container-E8TGNWX7MLLJE" className="w-full min-h-[60px] flex justify-center items-center overflow-visible" style={{ minWidth: '280px', writingMode: 'horizontal-tb' }}></div>
-          </div>
         </div>
       </div>
     );
