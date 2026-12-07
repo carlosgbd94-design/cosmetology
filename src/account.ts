@@ -49,6 +49,7 @@ export function storeAccount(a: AccountInfo | null | undefined) {
 export function isReadOnly(): boolean {
   const a = getStoredAccount();
   if (!a) return false;
+  if (isXarixuriEmail()) return false; // cuenta propietaria: sin límite de prueba ni plan
   if (a.status === 'read_only' || a.status === 'locked') return true;
   if (a.status === 'trial' && a.trialEndsAt && Date.now() > new Date(a.trialEndsAt).getTime()) return true;
   if (a.status === 'active' && a.paidUntil && Date.now() > new Date(a.paidUntil).getTime()) return true;

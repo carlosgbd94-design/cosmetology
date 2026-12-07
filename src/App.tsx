@@ -33,7 +33,7 @@ import { PlansPanel } from './PlansPanel';
 import { hasFeature, FEATURE_MIN_PLAN, FEATURE_LABEL, planById, type Feature } from './plans';
 import { LANDING_CONFIG } from './LandingPage';
 import { LegalLinks } from './LegalPages';
-import { LICENSE_API, getStoredAccount, storeAccount, subscribeAccount, setReadOnlyNotifier, isReadOnly, daysLeftLocal, requestLoginCode, verifyLoginCode, type AccountInfo } from './account';
+import { LICENSE_API, getStoredAccount, isXarixuriEmail, storeAccount, subscribeAccount, setReadOnlyNotifier, isReadOnly, daysLeftLocal, requestLoginCode, verifyLoginCode, type AccountInfo } from './account';
 
 // Correo de contacto por paciente (en BD solo se guarda su hash): mapa id -> correo, sincronizado como ajuste.
 const CONTACTS_LS = 'dermatique_patient_contacts';
@@ -4927,7 +4927,7 @@ export default function App() {
       {account && (() => {
         const ro = isReadOnly();
         const left = daysLeftLocal(account);
-        if (account.status === 'active' && !ro && left > 5) return null;
+        if (isXarixuriEmail() || (account.status === 'active' && !ro && left > 5)) return null;
         return (
           <div data-testid="account-banner" className={`w-full px-4 py-2 text-xs font-semibold flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center ${ro ? 'bg-red-500/15 text-red-700 dark:text-red-300' : 'bg-amber-100/80 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200'}`}>
             <span>{ro ? 'Modo solo lectura: tu prueba terminó. Puedes ver y exportar tus datos, pero no editar.' : account.status === 'trial' ? `Prueba gratuita: ${left === 1 ? 'queda 1 día' : `quedan ${left} días`} con todas las funciones.` : `Tu plan vence en ${left} día${left === 1 ? '' : 's'}.`}</span>
