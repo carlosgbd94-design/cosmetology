@@ -6,12 +6,8 @@ import { isXarixuriEmail } from './account';
 // ('dermatique_clinic_logo') tiene prioridad en los PDF.
 const XARIXURI_LOGO = 'https://raw.githubusercontent.com/carlosgbd94-design/Logos/refs/heads/main/logo_xarixuri_cosmetolog_a-removebg-preview.png';
 
-// Cuentas por correo que también usan la marca Xarixuri.
-const XARIXURI_EMAILS = ['xari.fm95@gmail.com'];
-
 export function isMasterAccount(): boolean {
-  const email = (getStoredAccount()?.email || '').trim().toLowerCase();
-  if (email && XARIXURI_EMAILS.includes(email)) return true;
+  if (isXarixuriEmail()) return true;
   const tk = (localStorage.getItem('dermatique_license_token') || '').trim().toUpperCase();
   return !!MASTER_LICENSE_KEY && tk === MASTER_LICENSE_KEY;
 }
