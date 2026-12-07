@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Sparkles } from 'lucide-react';
 import { PLANS, PERIODS, totalFor, perMonth, fmtMXN, type PlanId } from './plans';
+import { LegalLinks } from './LegalPages';
 
 // Selector de planes (modal de la app y landing). El cobro en línea llega con Stripe: mientras tanto,
 // `onChoose` decide qué pasa (p. ej. abrir WhatsApp). Sin `onChoose`, la tarjeta es solo informativa.
@@ -48,6 +49,7 @@ export function PlansPanel({ highlight, currentPlan, onChoose, busy }: {
         })}
       </div>
       <p className="text-[11px] text-center text-slate-500">Prueba gratis 7 días con todo incluido, sin tarjeta. Si no eliges un plan, tu cuenta pasa a solo lectura 30 días: puedes ver y exportar tus datos, nunca se borran de golpe.</p>
+      <p className="text-[11px] text-center text-slate-500">Al contratar aceptas los <LegalLinks /></p>
     </div>
   );
 }

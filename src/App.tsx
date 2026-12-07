@@ -31,6 +31,7 @@ import { withSystemWrites, startCheckout, openBillingPortal, refreshAccount } fr
 import { PlansPanel } from './PlansPanel';
 import { hasFeature, FEATURE_MIN_PLAN, FEATURE_LABEL, planById, type Feature } from './plans';
 import { LANDING_CONFIG } from './LandingPage';
+import { LegalLinks } from './LegalPages';
 import { LICENSE_API, getStoredAccount, storeAccount, subscribeAccount, setReadOnlyNotifier, isReadOnly, daysLeftLocal, requestLoginCode, verifyLoginCode, type AccountInfo } from './account';
 
 // Correo de contacto por paciente (en BD solo se guarda su hash): mapa id -> correo, sincronizado como ajuste.
@@ -4894,6 +4895,7 @@ export default function App() {
           <button type="button" data-testid="login-toggle-key" onClick={() => { setLoginMode(loginMode === 'key' ? 'email' : 'key'); setLoginError(''); }} className="text-[11px] text-slate-400 hover:text-white underline underline-offset-2 text-center transition-colors">
             {loginMode === 'key' ? 'Entrar con mi correo' : 'Tengo una clave de licencia'}
           </button>
+          <p className="text-[10px] text-slate-500 text-center leading-relaxed">Al continuar aceptas los <LegalLinks className="text-slate-400" /></p>
 
         </div>
       </div>

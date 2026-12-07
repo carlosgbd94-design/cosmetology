@@ -1,4 +1,5 @@
 import { PlansPanel } from './PlansPanel';
+import { LegalLinks } from './LegalPages';
 import { CalendarDays, ClipboardList, CreditCard, FileHeart, Link2, ShieldCheck, Smartphone, Sparkles } from 'lucide-react';
 
 // Landing de ventas pública (se abre con ?landing). Solo muestra datos REALES de la app. Rellena LANDING_CONFIG
@@ -94,7 +95,7 @@ export function LandingPage() {
         ))}
       </section>
 
-      <footer className="px-5 py-10 text-center text-xs text-slate-400">© {new Date().getFullYear()} {c.brand}. Hecho para cosmetólogas de México y Latinoamérica.</footer>
+      <footer className="px-5 py-10 text-center text-xs text-slate-400">© {new Date().getFullYear()} {c.brand}. Hecho para cosmetólogas de México y Latinoamérica.<br /><LegalLinks className="mt-2 inline-block" /></footer>
     </div>
   );
 }

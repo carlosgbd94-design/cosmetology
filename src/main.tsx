@@ -11,6 +11,7 @@ const RoutinePortalPage = lazyNamed<any>(() => import('./PublicPages.tsx'), 'Rou
 const IntakeFormPage = lazyNamed<any>(() => import('./PublicPages.tsx'), 'IntakeFormPage');
 const BookingPage = lazyNamed<any>(() => import('./PublicPages.tsx'), 'BookingPage');
 const LandingPage = lazyNamed<any>(() => import('./LandingPage.tsx'), 'LandingPage');
+const LegalPage = lazyNamed<any>(() => import('./LegalPages.tsx'), 'LegalPage');
 
 // Initialize background error monitoring
 initGlobalErrorHandling();
@@ -28,6 +29,7 @@ const routineToken = urlParams.get('routine');
 const intakeToken = urlParams.get('intake');
 const bookToken = urlParams.get('book');
 const showLanding = urlParams.has('landing');
+const legalPage = urlParams.get('legal');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -40,6 +42,8 @@ createRoot(document.getElementById('root')!).render(
         <IntakeFormPage token={intakeToken} />
       ) : bookToken ? (
         <BookingPage token={bookToken} />
+      ) : legalPage ? (
+        <LegalPage page={legalPage} />
       ) : showLanding ? (
         <LandingPage />
       ) : (
