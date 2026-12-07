@@ -37,24 +37,37 @@ ok('webhook repetido es idempotente', (await hook(sess)).duplicate === true);
 val = await post('/validate', { licenseKey: key, deviceId: 'dev-bill-x' }); ok('no se sumó dos veces', val.account.daysLeft <= 366, val.account.daysLeft);
 
 // OXXO pendiente no da acceso; al confirmarse sí (otra cuenta)
-const email2 = `oxxo${Date.now()}@example.com`; const rc2 = await post('/account/request-code', { email: email2 });
-const v2 = await post('/account/verify', { email: email2, code: rc2.devCode, deviceId: 'dev-oxxo-' + Date.now() });
+const email2 = `oxxo${Date.now()}@example.com`; const rcG = await post('/account/request-code', { email: email2 });
+const vG = await post('/account/verify', { email: email2, code: rcG.devCode, deviceId: 'dev-oxxo-' + Date.now() });
 const id2 = (await (await fetch('http://localhost:8787/v2/pipeline', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requests: [{ type: 'execute', stmt: { sql: 'SELECT id FROM accounts WHERE email = ?', args: [{ type: 'text', value: email2 }] } }] }) })).json()).results[0].response.result.rows[0][0].value;
 await hook({ id: 'evt_o1', type: 'checkout.session.completed', data: { object: { mode: 'payment', payment_status: 'unpaid', client_reference_id: id2, customer: 'cus_O', metadata: { plan: 'esencial', months: '3' } } } });
-let v2v = await post('/validate', { licenseKey: v2.licenseKey, deviceId: 'dev-oxxo-z' }); ok('OXXO sin pagar no activa', v2v.account.status === 'trial', v2v.account.status);
+let v2v = await post('/validate', { licenseKey: vG.licenseKey, deviceId: 'dev-oxxo-z' }); ok('OXXO sin pagar no activa', v2v.account.status === 'trial', v2v.account.status);
 await hook({ id: 'evt_o2', type: 'checkout.session.async_payment_succeeded', data: { object: { mode: 'payment', payment_status: 'paid', client_reference_id: id2, customer: 'cus_O', metadata: { plan: 'esencial', months: '3' } } } });
-v2v = await post('/validate', { licenseKey: v2.licenseKey, deviceId: 'dev-oxxo-z' }); ok('OXXO pagado activa Esencial 3 meses', v2v.account.status === 'active' && v2v.account.plan === 'esencial' && v2v.account.daysLeft >= 89 && v2v.account.maxDevices === 1, JSON.stringify(v2v.account));
+v2v = await post('/validate', { licenseKey: vG.licenseKey, deviceId: 'dev-oxxo-z' }); ok('OXXO pagado activa Esencial 3 meses', v2v.account.status === 'active' && v2v.account.plan === 'esencial' && v2v.account.daysLeft >= 89 && v2v.account.maxDevices === 1, JSON.stringify(v2v.account));
 
 // Suscripción: invoice.paid fija paid_until al fin del periodo (+gracia); cancelar conserva hasta esa fecha
 const end = Math.floor(Date.now() / 1000) + 30 * 86400;
 await hook({ id: 'evt_s1', type: 'checkout.session.completed', data: { object: { mode: 'subscription', payment_status: 'paid', client_reference_id: id2, customer: 'cus_S', metadata: { plan: 'clinica', months: '1' } } } });
 await hook({ id: 'evt_s2', type: 'invoice.paid', data: { object: { customer: 'cus_S', subscription_details: { metadata: { plan: 'clinica' } }, lines: { data: [{ period: { end } }] } } } });
-v2v = await post('/validate', { licenseKey: v2.licenseKey, deviceId: 'dev-oxxo-z' });
+v2v = await post('/validate', { licenseKey: vG.licenseKey, deviceId: 'dev-oxxo-z' });
 ok('suscripción activa Clínica ~32 días', v2v.account.plan === 'clinica' && v2v.account.daysLeft >= 31 && v2v.account.maxDevices === 6, JSON.stringify(v2v.account));
 await hook({ id: 'evt_s3', type: 'customer.subscription.deleted', data: { object: { customer: 'cus_S' } } });
-v2v = await post('/validate', { licenseKey: v2.licenseKey, deviceId: 'dev-oxxo-z' }); ok('cancelada: marcada pero conserva acceso', v2v.account.canceled && v2v.account.status === 'active');
+v2v = await post('/validate', { licenseKey: vG.licenseKey, deviceId: 'dev-oxxo-z' }); ok('cancelada: marcada pero conserva acceso', v2v.account.canceled && v2v.account.status === 'active');
 
 // Portal
 let p = await post('/billing/portal', { licenseKey: key, returnUrl: 'http://localhost:5176/cosmetology/' }); ok('portal devuelve url', p.ok && p.url, JSON.stringify(p));
 p = await post('/billing/portal', { licenseKey: v.licenseKey.replace(/.$/, 'X') }); ok('portal sin cuenta rechazado', !p.ok);
+
+// ---- Acceso gratis (admin) ----
+const adm = (b, k = 'admin-test-key-1234567890') => fetch(API + '/admin/grant', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': k }, body: JSON.stringify(b) }).then(async r => ({ status: r.status, ...(await r.json()) }));
+const gmail = `gift${Date.now()}@example.com`;
+let g = await adm({ email: gmail, plan: 'pro', months: 3 }, 'clave-incorrecta'); ok('admin: clave incorrecta rechazada', g.status === 403);
+g = await adm({ email: gmail, plan: 'pro', months: 3 }); ok('admin: regala 3 meses Pro a correo nuevo', g.ok && g.account.status === 'active' && g.account.plan === 'pro' && g.account.daysLeft >= 88, JSON.stringify(g));
+g = await adm({ email: gmail, plan: 'clinica', months: 2 }); ok('admin: segundo regalo suma meses y cambia plan', g.ok && g.account.plan === 'clinica' && g.account.daysLeft >= 148, JSON.stringify(g));
+g = await adm({ email: gmail, plan: 'pro', months: 99 }); ok('admin: meses inválidos rechazados', !g.ok);
+const rcGift = await post('/account/request-code', { email: gmail }); const vGift = await post('/account/verify', { email: gmail, code: rcGift.devCode, deviceId: 'dev-gift-' + Date.now() });
+ok('regalo: la persona entra con su correo y tiene acceso activo', vGift.ok && vGift.account.status === 'active', JSON.stringify(vGift));
+g = await adm({ email: gmail, revoke: true }); ok('admin: quitar acceso', g.ok && g.account.status !== 'active', JSON.stringify(g));
+c = await post('/billing/checkout', { licenseKey: key, plan: 'pro', months: 3 }); console.log('  (checkout) ->', JSON.stringify(c).slice(0,120)); const cs = (await (await fetch('http://localhost:8789/calls')).json()).filter(x => x.body && x.body.mode).pop() || { body: {} };
+ok('checkout acepta códigos de promoción', cs.body.allow_promotion_codes === 'true', JSON.stringify(cs.body));
 console.log(fails ? `\n${fails} FALLAS` : '\nTODO OK'); process.exit(fails ? 1 : 0);

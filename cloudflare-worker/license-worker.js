@@ -37,6 +37,9 @@ export default {
       if (url.pathname === '/billing/portal') {
         return await handlePortal(request, env, corsHeaders);
       }
+      if (url.pathname === '/admin/grant') {
+        return await handleAdminGrant(request, env, corsHeaders);
+      }
       if (url.pathname === '/stripe/webhook') {
         return await handleStripeWebhook(request, env, corsHeaders);
       }
@@ -475,6 +478,7 @@ async function handleCheckout(request, env, corsHeaders) {
   const params = {
     mode: months === 1 ? 'subscription' : 'payment',
     locale: 'es',
+    allow_promotion_codes: 'true', // códigos de descuento creados en Stripe
     client_reference_id: acc.id,
     success_url: safeReturnUrl(env, body.returnUrl, '?billing=success'),
     cancel_url: safeReturnUrl(env, body.returnUrl, '?billing=cancel'),
@@ -700,4 +704,48 @@ export async function runReminders(env, now = Date.now()) {
     }
   }
   return stats;
+}
+
+
+// ═════════════════════ Acceso gratis (solo el dueño) ═════════════════════
+// POST /admin/grant con el encabezado X-Admin-Key = secreto ADMIN_KEY del Worker.
+// { email, plan: 'esencial'|'pro'|'clinica', months: 1..36 }  -> da acceso sin cobrar (suma a lo ya pagado).
+// { email, revoke: true } -> termina el acceso regalado ahora.
+function timingSafeEqual(a, b) {
+  a = String(a || ''); b = String(b || '');
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return diff === 0;
+}
+
+async function handleAdminGrant(request, env, corsHeaders) {
+  if (!env.ADMIN_KEY || String(env.ADMIN_KEY).length < 16) return json({ ok: false, error: 'admin_not_configured' }, corsHeaders, 503);
+  if (!timingSafeEqual(request.headers.get('X-Admin-Key'), env.ADMIN_KEY)) return json({ ok: false, error: 'forbidden' }, corsHeaders, 403);
+  let body; try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'invalid_body' }, corsHeaders, 400); }
+  const email = normEmail(body.email);
+  if (!email) return json({ ok: false, error: 'invalid_email' }, corsHeaders, 400);
+  await ensureAccountTables(env);
+  let acc = (await tursoQuery(env, `SELECT * FROM accounts WHERE email = ?`, [email]))[0];
+
+  if (body.revoke) {
+    if (!acc) return json({ ok: false, error: 'no_account' }, corsHeaders, 404);
+    await tursoQuery(env, `UPDATE accounts SET paid_until = ? WHERE id = ?`, [new Date().toISOString(), acc.id]);
+    acc = (await tursoQuery(env, `SELECT * FROM accounts WHERE id = ?`, [acc.id]))[0];
+    return json({ ok: true, account: computeAccess(acc) }, corsHeaders);
+  }
+
+  const plan = String(body.plan || ''); const months = Number(body.months);
+  if (!PLAN_PRICES[plan] || !Number.isInteger(months) || months < 1 || months > 36) return json({ ok: false, error: 'invalid_plan_or_months' }, corsHeaders, 400);
+  const now = new Date();
+  if (!acc) {
+    const id = 'A-' + crypto.randomUUID();
+    const licenseKey = generateLicenseKey();
+    await tursoQuery(env, `INSERT INTO licenses (license_key, paypal_order_id, status, created_at) VALUES (?, ?, 'active', CURRENT_TIMESTAMP)`, [licenseKey, 'acct:' + id]);
+    await tursoQuery(env, `INSERT INTO accounts (id, email, license_key, plan, created_at, trial_ends_at) VALUES (?, ?, ?, ?, ?, ?)`, [id, email, licenseKey, plan, now.toISOString(), now.toISOString()]);
+    acc = (await tursoQuery(env, `SELECT * FROM accounts WHERE id = ?`, [id]))[0];
+  }
+  const base = Math.max(now.getTime(), acc.paid_until ? Date.parse(acc.paid_until) : 0);
+  await tursoQuery(env, `UPDATE accounts SET plan = ?, paid_until = ?, canceled_at = NULL WHERE id = ?`, [plan, new Date(addMonths(base, months)).toISOString(), acc.id]);
+  acc = (await tursoQuery(env, `SELECT * FROM accounts WHERE id = ?`, [acc.id]))[0];
+  return json({ ok: true, account: computeAccess(acc) }, corsHeaders);
 }
