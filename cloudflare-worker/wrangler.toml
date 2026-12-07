@@ -7,7 +7,7 @@ keep_vars = true
 
 [vars]
 APP_URL = "https://carlosgbd94-design.github.io/cosmetology/"
-MAIL_FROM = "Skinara <onboarding@resend.dev>"
+MAIL_FROM = "Skinara <hola@getskinara.com>"
 CLINIC_TZ = "America/Mexico_City"
 
 # Recordatorios automáticos de cita (cada 15 minutos). Requiere RESEND_API_KEY.
