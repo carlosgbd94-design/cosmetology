@@ -13,6 +13,17 @@ const BookingPage = lazyNamed<any>(() => import('./PublicPages.tsx'), 'BookingPa
 const LandingPage = lazyNamed<any>(() => import('./LandingPage.tsx'), 'LandingPage');
 const LegalPage = lazyNamed<any>(() => import('./LegalPages.tsx'), 'LegalPage');
 
+// Tras un despliegue nuevo, una pestaña abierta con la versión anterior pide módulos que ya no existen.
+// En ese caso se recarga una sola vez para traer la versión nueva (el flag evita bucles).
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  if (sessionStorage.getItem('chunk_reload') !== '1') {
+    sessionStorage.setItem('chunk_reload', '1');
+    window.location.reload();
+  }
+});
+setTimeout(() => sessionStorage.removeItem('chunk_reload'), 10000);
+
 // Initialize background error monitoring
 initGlobalErrorHandling();
 
