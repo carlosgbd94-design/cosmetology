@@ -4845,7 +4845,7 @@ export default function App() {
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-4 animate-fade-in backdrop-blur-md overflow-y-auto">
         <div className="w-full max-w-md p-8 rounded-[32px] bg-slate-900 border border-amber-500/30 shadow-2xl flex flex-col justify-center gap-6 relative my-auto">
           <div className="text-center flex flex-col items-center gap-2">
-            <p className="font-outfit text-4xl font-bold tracking-tight bg-gradient-to-r from-amber-300 to-amber-500 bg-clip-text text-transparent">Skinara</p>
+            <img src={`${import.meta.env.BASE_URL}skinara-logo.png`} alt="Skinara" className="h-16 w-auto object-contain" />
             <h2 className="font-outfit text-xl font-bold text-white">Software para cosmetólogas</h2>
             <div className="chip">
               <Lock className="w-3 h-3" /> Control de Licencia de Dispositivo
@@ -4974,11 +4974,19 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 py-3 sm:px-6 flex flex-wrap gap-x-4 gap-y-3 items-center justify-between">
           <div className="flex items-center justify-between w-full md:w-auto gap-3 order-1">
             <div className="flex items-center gap-3">
-              <img src="https://raw.githubusercontent.com/carlosgbd94-design/Logos/refs/heads/main/logo_xarixuri_cosmetolog_a-removebg-preview.png" alt="Xarixuri" className="h-10 md:h-12 w-auto object-contain dark:brightness-110" />
+              <img src={`${import.meta.env.BASE_URL}skinara-logo.png`} alt="Skinara" className="h-9 md:h-11 w-auto object-contain" />
               <div className="chip chip-jade chip-bare ml-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                 <span>{syncStatus === 'online' ? 'En línea' : syncStatus === 'syncing' ? 'Sincronizando...' : 'Local'}</span>
               </div>
+              {(() => {
+                const tk = (localStorage.getItem('dermatique_license_token') || '').trim().toUpperCase();
+                const isMaster = !!MASTER_LICENSE_KEY && tk === MASTER_LICENSE_KEY;
+                const who = account?.email || (isMaster ? 'Clave maestra' : tk ? `Licencia …${tk.slice(-4)}` : '');
+                if (!who) return null;
+                const title = isMaster ? 'Estás usando la clave maestra: ves los datos originales (tablas sin prefijo).' : `Cuenta activa: ${who}. Tus datos están separados de los de otras cuentas.`;
+                return (<div data-testid="account-chip" className="chip chip-ink chip-bare hidden sm:flex max-w-[220px]" title={title}><User className="w-3 h-3 text-amber-500 shrink-0" /><span className="truncate">{who}</span></div>);
+              })()}
               {licenseDevices && (
                 <div
                   className="chip chip-ink chip-bare"
