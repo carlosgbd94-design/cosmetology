@@ -7496,13 +7496,13 @@ export default function App() {
             {/* Filter and Search Bar */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50/50 dark:bg-white/5 p-4 rounded-3xl border border-slate-200/50 dark:border-white/5">
               <div className="relative">
-                <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400" />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Buscar paciente por nombre, teléfono o folio..."
                   value={folderSearchQuery}
                   onChange={e => setFolderSearchQuery(e.target.value)}
-                  className="smart-input w-full pl-10"
+                  className="smart-input w-full pl-10 pr-3 py-3"
                 />
               </div>
 
@@ -7510,7 +7510,7 @@ export default function App() {
                 <select
                   value={folderBiotypeFilter}
                   onChange={e => setFolderBiotypeFilter(e.target.value)}
-                  className="smart-input w-full"
+                  className="smart-input w-full px-3 py-3"
                 >
                   <option value="">-- Todos los Biotipos --</option>
                   <option value="Seca">Piel Seca</option>

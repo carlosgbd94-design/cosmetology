@@ -1,5 +1,5 @@
 import { MASTER_LICENSE_KEY } from './db';
-import { getStoredAccount } from './account';
+import { isXarixuriEmail } from './account';
 
 // Marca visible según la cuenta: la clave maestra (la clínica original) conserva su propio logo y nombre;
 // cualquier otra cuenta ve el logo general de Skinara. El logo que cada clínica sube en este dispositivo

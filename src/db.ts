@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import { Patient, Anamnesis, Product, Consultation, ConsultationStep, Prescription } from './types';
 import { encryptData } from './crypto';
-import { assertWritable } from './account';
+import { assertWritable, isXarixuriEmail } from './account';
 
 // Configuración de Turso: se toma exclusivamente de variables de entorno (nunca hardcodeada en el
 // código fuente). En local, defínelas en .env; en el despliegue, como secretos de GitHub Actions.
