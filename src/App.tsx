@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
+import { getBrand } from './brand';
 import { db, executeQuery, executeBatch, seedTables, saveConsultationTransaction, saveProduct, saveProducts, localDataBelongsToActiveLicense, saveAnamnesis, findPatientWithEmailHash, newId, setPatientDeleted, setConsultationDeleted, recordTombstone, syncTombstones, DuplicateSkuError, generateUniqueSku, generateUniqueProductId, savePatient, assignMissingFolios, folioForNewPatient, restoreLegacyIndexedDBData, getTableName, MASTER_LICENSE_KEY, fetchCustomProductTypes, saveCustomProductType, syncProductsWithRemote } from './db';
 import { syncClinicalWithRemote } from './clinicalSync';
 import { markSettingChanged, syncSettings, onSettingsApplied, overrideSettingKey } from './syncedSettings';
@@ -2635,7 +2636,7 @@ export default function App() {
     });
   };
 
-  const DEFAULT_CLINIC_LOGO = 'https://raw.githubusercontent.com/carlosgbd94-design/Logos/refs/heads/main/logo_xarixuri_cosmetolog_a-removebg-preview.png';
+  const DEFAULT_CLINIC_LOGO = getBrand().logo;
 
   // Logo propio: se guarda como PNG (dataURL) en este dispositivo y se usa en el PDF de la rutina.
   const handleClinicLogoUpload = (file: File | undefined) => {
@@ -2673,7 +2674,7 @@ export default function App() {
       const patientName = (patientForm.firstName || 'clienta').trim();
       const logo = localStorage.getItem('dermatique_clinic_logo') || DEFAULT_CLINIC_LOGO;
       const blob = await routinePdfBlob({
-        clinicName: "Xarixuri Cosmetología",
+        clinicName: getBrand().name,
         logoUrl: logo,
         patientName,
         dateLabel: new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' }),
@@ -4974,7 +4975,7 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 py-3 sm:px-6 flex flex-wrap gap-x-4 gap-y-3 items-center justify-between">
           <div className="flex items-center justify-between w-full md:w-auto gap-3 order-1">
             <div className="flex items-center gap-3">
-              <img src={`${import.meta.env.BASE_URL}skinara-logo.png`} alt="Skinara" className="h-9 md:h-11 w-auto object-contain" />
+              <img src={getBrand().isMaster ? getBrand().logo : `${import.meta.env.BASE_URL}skinara-logo.png`} alt={getBrand().name} className="h-9 md:h-11 w-auto object-contain" />
               <div className="chip chip-jade chip-bare ml-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                 <span>{syncStatus === 'online' ? 'En línea' : syncStatus === 'syncing' ? 'Sincronizando...' : 'Local'}</span>
@@ -5079,10 +5080,10 @@ export default function App() {
             onGo={setActiveTab}
           />
         )}
-        {activeTab === 'atlas' && <AtlasTab clinic="Xarixuri Cosmetología" catalogIngredients={ingredients} />}
-        {!lockedFeature(activeTab) && activeTab === 'agenda' && <AgendaTab clinic="Xarixuri Cosmetología" clients={agendaClients} data={agendaData} onChanged={() => {}} />}
+        {activeTab === 'atlas' && <AtlasTab clinic={getBrand().name} catalogIngredients={ingredients} />}
+        {!lockedFeature(activeTab) && activeTab === 'agenda' && <AgendaTab clinic={getBrand().name} clients={agendaClients} data={agendaData} onChanged={() => {}} />}
         {!lockedFeature(activeTab) && activeTab === 'finanzas' && (
-          <FinanceTab clinic="Xarixuri Cosmetología" clients={agendaClients} appointments={agendaData.appointments} services={agendaData.services} data={financeData} onNotify={showToastMsg} />
+          <FinanceTab clinic={getBrand().name} clients={agendaClients} appointments={agendaData.appointments} services={agendaData.services} data={financeData} onNotify={showToastMsg} />
         )}
         {activeTab === 'generator' && (
           <div className={`space-y-8 ${activeConsultationId ? 'pb-24' : ''}`}>
@@ -7817,7 +7818,7 @@ export default function App() {
       {isRoutineShareOpen && (
         <RoutineShareModal
           onClose={() => setIsRoutineShareOpen(false)}
-          payload={buildRoutinePayload(prescriptionsList, 'Xarixuri Cosmetología', (patientForm.firstName || 'clienta').trim(), patientForm.recommendations || '', productPhotos)}
+          payload={buildRoutinePayload(prescriptionsList, getBrand().name, (patientForm.firstName || 'clienta').trim(), patientForm.recommendations || '', productPhotos)}
           patientKey={patientForm.id || selectedPatientId || `${patientForm.firstName}-${patientForm.phone}` || 'borrador'}
           phone={patientForm.phone}
         />
@@ -7825,7 +7826,7 @@ export default function App() {
       {isIntakeLinkOpen && (
         <IntakeLinkModal
           onClose={() => setIsIntakeLinkOpen(false)}
-          clinic="Xarixuri Cosmetología"
+          clinic={getBrand().name}
           onLoad={a => {
             const notes = [
               a.reason && `Motivo: ${a.reason}`,

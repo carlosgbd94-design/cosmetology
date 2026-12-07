@@ -8,7 +8,7 @@ import { Availability, BusySlot, Service, computeSlots, parseLocal, pad, toDateK
 const Shell = ({ clinic, children, wide }: { clinic?: string; children: React.ReactNode; wide?: boolean }) => (
   <div className="public-shell min-h-screen text-slate-800 dark:text-luxe-100">
     <div className={`mx-auto w-full ${wide ? 'max-w-5xl' : 'max-w-md'} px-4 py-6 space-y-6`}>
-      <p className="text-center font-outfit text-[11px] font-bold uppercase tracking-[0.28em] text-amber-700 dark:text-amber-300">{clinic || 'Xarixuri Cosmetología'}</p>
+      <p className="text-center font-outfit text-[11px] font-bold uppercase tracking-[0.28em] text-amber-700 dark:text-amber-300">{clinic || 'Skinara'}</p>
       {children}
     </div>
   </div>

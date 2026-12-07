@@ -2,12 +2,13 @@ import React from 'react';
 import { Document, Page, Text, View, Image, StyleSheet } from '@react-pdf/renderer';
 import { Patient, Consultation } from './types';
 import { getLayerOrder, parseStringList, analyzePrescriptionSafety } from './cosmetologyLogic';
+import { getBrand } from './brand';
 import { parseImageList } from './BeforeAfterSlider';
 
 // Mismo logo que ya usa el resto de la app (login y barra de navegación en App.tsx) — se
 // reutiliza aquí para que la ficha impresa quede identificada con la clínica.
-const CLINIC_LOGO_URL = 'https://raw.githubusercontent.com/carlosgbd94-design/Logos/refs/heads/main/logo_xarixuri_cosmetolog_a-removebg-preview.png';
-const CLINIC_NAME = 'Xarixuri Cosmetología';
+
+
 
 const ALERT_COLORS: Record<string, string> = {
   danger: '#C53030',
@@ -257,8 +258,8 @@ export const ClinicalReportPDF: React.FC<PDFProps> = ({ patient, consultation, t
         {/* Encabezado fijo en todas las páginas */}
         <View style={styles.header} fixed>
           <View style={styles.headerBrandRow}>
-            <Image style={styles.headerLogoImg} src={CLINIC_LOGO_URL} />
-            <Text style={styles.headerLogo}>{CLINIC_NAME}</Text>
+            <Image style={styles.headerLogoImg} src={getBrand().logo} />
+            <Text style={styles.headerLogo}>{getBrand().name}</Text>
           </View>
           <Text style={styles.headerSub}>
             Servicio Profesional de Cosmetología y Cosmeatría Dermoestética

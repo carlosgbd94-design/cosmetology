@@ -1,3 +1,4 @@
+import { getBrand } from './brand';
 import { useMemo, useState } from 'react';
 import { FileText, Plus, Trash2 } from 'lucide-react';
 import { Appointment, LS, Payment, Service, SessionPackage, money, toDateKey, uid } from './agenda';
@@ -7,7 +8,7 @@ import type { ClientRef } from './AgendaTab';
 
 const field = 'smart-input w-full text-xs py-2 px-3';
 const lab = 'kpi-label';
-const DEFAULT_LOGO = 'https://raw.githubusercontent.com/carlosgbd94-design/Logos/refs/heads/main/logo_xarixuri_cosmetolog_a-removebg-preview.png';
+
 
 export function useFinanceData() {
   const [payments, setPayments] = useStoredList<Payment>(LS.payments, 'payments');
@@ -54,7 +55,7 @@ export function FinanceTab({ clinic, clients, appointments, services, data, onNo
   };
   const receipt = async (p: Payment) => {
     try {
-      const logo = localStorage.getItem('dermatique_clinic_logo') || DEFAULT_LOGO;
+      const logo = localStorage.getItem('dermatique_clinic_logo') || getBrand().logo;
       const folio = `R-${p.date.replace(/-/g, '')}-${p.id.slice(-4).toUpperCase()}`;
       const apt = p.appointmentId ? appointments.find(a => a.id === p.appointmentId) : undefined;
       const pkg = p.packageId ? packages.find(x => x.id === p.packageId) : undefined;
