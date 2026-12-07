@@ -491,7 +491,18 @@ async function handleCheckout(request, env, corsHeaders) {
     params.payment_intent_data = { metadata: meta };
     if (!acc.stripe_customer_id) params.customer_creation = 'always';
   }
-  const session = await stripeApi(env, '/v1/checkout/sessions', params);
+  let session;
+  try {
+    session = await stripeApi(env, '/v1/checkout/sessions', params);
+  } catch (e) {
+    // Cliente guardado de otro modo de Stripe (prueba vs. real): se reintenta como cliente nuevo.
+    if (params.customer && /No such customer/i.test(String(e.message))) {
+      delete params.customer;
+      params.customer_email = acc.email;
+      if (months !== 1) params.customer_creation = 'always';
+      session = await stripeApi(env, '/v1/checkout/sessions', params);
+    } else throw e;
+  }
   return json({ ok: true, url: session.url, total }, corsHeaders);
 }
 
