@@ -6,7 +6,7 @@ compatibility_date = "2026-01-01"
 keep_vars = true
 
 [vars]
-APP_URL = "https://carlosgbd94-design.github.io/cosmetology/"
+APP_URL = "https://getskinara.com/"
 MAIL_FROM = "Skinara <hola@getskinara.com>"
 CLINIC_TZ = "America/Mexico_City"
 
