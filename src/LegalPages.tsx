@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 // Completa LEGAL_CONFIG: lo que dejes vacío simplemente no aparece.
 export const LEGAL_CONFIG = {
   brand: 'Skinara',
-  contactEmail: '' as string,   // correo donde SÍ recibes mensajes (p. ej. hola@getskinara.com con reenvío de correo)
+  contactEmail: 'hola@getskinara.com' as string,   // reenvía a tu correo con Cloudflare Email Routing
   whatsapp: '' as string,       // opcional: 10 dígitos
   responsable: '' as string,    // nombre o razón social del responsable de los datos (aviso de privacidad)
   domicilio: '' as string,      // domicilio para el aviso de privacidad (LFPDPPP)
