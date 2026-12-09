@@ -83,7 +83,7 @@ export const MASTER_LICENSE_KEY = (import.meta.env.VITE_MASTER_LICENSE_KEY || ''
 // Multi-Tenant Dynamic Table Helper
 export function getActiveLicensePrefix(): string {
   const token = (localStorage.getItem('dermatique_license_token') || '').trim().toUpperCase();
-  if (!token || (!!MASTER_LICENSE_KEY && token === MASTER_LICENSE_KEY)) {
+  if (!token || (!!MASTER_LICENSE_KEY && token === MASTER_LICENSE_KEY) || isXarixuriEmail()) {
     return ''; // Master tables without prefix (products, patients, consultations, etc.)
   }
   // Sanitize license token into a valid SQLite table prefix
@@ -103,6 +103,15 @@ export function localDataBelongsToActiveLicense(): boolean {
     if (!owner) {
       localStorage.setItem(DATA_OWNER_KEY, current);
       return true;
+    }
+    // La cuenta propietaria llegó a entrar con sus propias tablas vacías: ese navegador quedó marcado
+    // con su prefijo y hay que devolverlo a las maestras (solo si la marca es la de SU propia clave).
+    if (owner !== current && isXarixuriEmail()) {
+      const token = (localStorage.getItem('dermatique_license_token') || '').trim().toUpperCase();
+      if (owner === `usr_${token.replace(/[^A-Z0-9]/g, '_').toLowerCase()}_`) {
+        localStorage.setItem(DATA_OWNER_KEY, current);
+        return true;
+      }
     }
     return owner === current;
   } catch (e) {

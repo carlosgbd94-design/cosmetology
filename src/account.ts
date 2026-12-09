@@ -8,7 +8,7 @@ export const LICENSE_API: string =
 const ACCOUNT_LS = 'dermatique_account';
 
 // Cuentas por correo que usan la marca Xarixuri y los datos originales (tablas de la clave maestra).
-const XARIXURI_EMAILS = ['xari.fm95@gmail.com'];
+const XARIXURI_EMAILS = ['farias.mx95@gmail.com'];
 export function isXarixuriEmail(): boolean {
   try {
     const email = String(JSON.parse(localStorage.getItem(ACCOUNT_LS) || 'null')?.email || '').trim().toLowerCase();
