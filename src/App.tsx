@@ -7237,7 +7237,7 @@ export default function App() {
                     <tr>
                       <th className="py-3.5 pl-4 pr-2 font-bold w-[68px]">Foto</th>
                       <th className="py-3.5 px-3 font-bold">Producto</th>
-                      <th className="py-3.5 px-3 font-bold hidden lg:table-cell w-[12%]">Tipo</th>
+                      <th className="py-3.5 px-3 font-bold hidden lg:table-cell w-[21%]">Tipo</th>
                       <th className="py-3.5 px-3 font-bold w-[88px] hidden sm:table-cell">Precio</th>
                       <th className="py-3.5 px-3 font-bold hidden sm:table-cell w-[64px]">Stock</th>
                       <th className="py-3.5 px-3 font-bold w-[84px]">Activos</th>

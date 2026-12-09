@@ -678,3 +678,6 @@ html, body { overflow-x: clip; max-width: 100%; }
 .app-main label:has(+ :required)::after { content: " *"; color: #b42318; }
 .dark .app-main label:has(+ :required)::after { color: #ff9a8f; }
 
+/* En tablas la etiqueta se parte en varias líneas dentro de su columna en vez de invadir las vecinas */
+table .chip { flex: 0 1 auto; max-width: 100%; height: auto; min-height: 1.4rem; padding-top: 0.25rem; padding-bottom: 0.25rem; white-space: normal; overflow-wrap: break-word; line-height: 1.35; letter-spacing: 0.02em; padding-left: 0.5rem; padding-right: 0.5rem; }
+table .chip::before { display: none; }
