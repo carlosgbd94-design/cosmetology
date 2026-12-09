@@ -168,6 +168,11 @@ const ALLERGEN_SYNONYMS: Record<string, string[]> = {
   rosa: ['rosa ', 'rosa damascena', 'rose ']
 };
 
+// "Alergia al látex", "alérgica a los parabenos", "Es alérgica: lanolina" -> solo la sustancia.
+// Las formas largas van primero: con "a" antes que "al" quedaba "l látex" y no había alerta.
+const ALLERGY_PREFIX = /^(?:(?:es|tiene|presenta|refiere)\s+)?(?:al[eé]rgi(?:as?|cos?|cas?)|reacci[oó]n(?:es)?)(?:\s*:\s*|\s+(?:(?:a\s+las|a\s+los|a\s+la|al|a)\s+)?)/i;
+const LEADING_ARTICLE = /^(?:al|a\s+las|a\s+los|a\s+la|a|el|la|los|las)\s+/i;
+
 const NO_ALLERGY_WORDS = ['ninguna', 'ninguno', 'no', 'na', 'n/a', 'sin alergias', 'niega', 'ninguna conocida', 'no refiere', 'no aplica'];
 
 export function parseAllergyList(...sources: any[]): string[] {
@@ -175,7 +180,7 @@ export function parseAllergyList(...sources: any[]): string[] {
   for (const src of sources) {
     for (const item of parseStringList(src)) {
       item.split(/[;\n,]| y /i).forEach(piece => {
-        const clean = piece.replace(/^(alergia|alergico|alergica|reaccion)\s+(a|al|a la|a los|a las)?\s*/i, '').trim();
+        const clean = piece.trim().replace(ALLERGY_PREFIX, '').replace(LEADING_ARTICLE, '').replace(/[.:]+$/, '').trim();
         const n = normalizeText(clean);
         if (n.length >= 3 && !NO_ALLERGY_WORDS.includes(n) && !out.some(o => normalizeText(o) === n)) out.push(clean);
       });
@@ -309,4 +314,72 @@ export function generateSuggestedHomeRoutine(biotype: string, conditionsStr: str
   });
 
   return routine;
+}
+
+// ---- Condiciones de la clienta vs. activos y aparatología ----
+// Lista orientativa de precauciones habituales en cabina; no sustituye el criterio profesional ni médico.
+interface ConditionRule { label: string; match: RegExp; actives: string[]; devices: string[] }
+
+const CONDITION_RULES: ConditionRule[] = [
+  {
+    label: 'Embarazo / lactancia',
+    match: /embaraz|gestaci|gestante|lactan/,
+    actives: ['retin', 'tretino', 'adapaleno', 'tazaroteno', 'hidroquinona', 'hydroquinone', 'salicil', 'salicylic'],
+    devices: ['Galvánica', 'Alta frecuencia', 'Farádica', 'Capacitiva', 'LASER', 'Ultrasonido']
+  },
+  {
+    label: 'Marcapasos o implante electrónico',
+    match: /marcapaso|desfibrilador|implante electronico/,
+    actives: [],
+    devices: ['Galvánica', 'Alta frecuencia', 'Farádica', 'Capacitiva', 'Ultrasonido']
+  },
+  { label: 'Epilepsia', match: /epilep/, actives: [], devices: ['LASER', 'LED´s', 'Farádica', 'Galvánica'] },
+  {
+    label: 'Isotretinoína',
+    match: /isotretino|roacc?utan/,
+    actives: ['retin', 'tretino', 'adapaleno', 'glicolic', 'salicil', 'salicylic', 'mandelic', 'lactic'],
+    devices: ['LASER']
+  }
+];
+
+export function findConditionConflicts(
+  conditionSources: any[],
+  products: ProductLike[],
+  devices: string[] = []
+): ActiveConflictAlert[] {
+  // Cada dato por separado, para descartar los negados ("sin embarazo", "niega epilepsia")
+  const pieces = conditionSources
+    .flatMap(src => parseStringList(src))
+    .flatMap(item => item.split(/[;\n,.]| y /i))
+    .map(normalizeText)
+    .filter(p => p && !/^(no|sin|niega|ninguna?)\b/.test(p));
+
+  const alerts: ActiveConflictAlert[] = [];
+  for (const rule of CONDITION_RULES) {
+    if (!pieces.some(p => rule.match.test(p))) continue;
+    for (const prod of products) {
+      if (!prod || !prod.name) continue;
+      const haystack = normalizeText(`${prod.name} ${parseStringList(prod.activeIngredients).join(' ')}`);
+      const hit = rule.actives.find(a => haystack.includes(a));
+      if (!hit) continue;
+      const title = `${rule.label}: revisa «${prod.name}»`;
+      if (alerts.some(a => a.title === title)) continue;
+      alerts.push({
+        severity: 'danger',
+        title,
+        message: 'Contiene un activo que suele evitarse en esta condición. Confirma con su médico o sustituye el producto.',
+        activesInvolved: [hit]
+      });
+    }
+    const used = rule.devices.filter(d => devices.includes(d));
+    if (used.length > 0) {
+      alerts.push({
+        severity: 'danger',
+        title: `${rule.label}: aparatología con precaución`,
+        message: `Marcaste ${used.join(', ')}. Suele estar contraindicada en esta condición; confirma antes de aplicarla.`,
+        activesInvolved: used
+      });
+    }
+  }
+  return alerts;
 }

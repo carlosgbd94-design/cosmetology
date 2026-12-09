@@ -25,7 +25,7 @@ import {
   Save, Search, Sparkles, Sun, Trash2, User, UserCheck, Wand2, Bug, MessageSquare, X, Send, Edit, Pencil, Eye, AlertTriangle, Check, ShieldAlert, ShieldCheck, Calendar, Droplets, Key, CreditCard, Maximize2, GripVertical
 } from 'lucide-react';
 import { sendManualReport } from './errorHandler';
-import { LAYERING_CATEGORIES, getLayerOrder, analyzePrescriptionSafety, generateSuggestedHomeRoutine, parseStringList, parseAllergyList, findAllergyConflicts, getDefaultDosageInstructions, getDefaultApplicationFrequency } from './cosmetologyLogic';
+import { LAYERING_CATEGORIES, getLayerOrder, analyzePrescriptionSafety, generateSuggestedHomeRoutine, parseStringList, parseAllergyList, findAllergyConflicts, findConditionConflicts, getDefaultDosageInstructions, getDefaultApplicationFrequency } from './cosmetologyLogic';
 import { BeforeAfterSlider, parseImageList, serializeImageList } from './BeforeAfterSlider';
 import { isTouchPrimaryDevice, getOrCreateDeviceId } from './deviceUtils';
 import { withSystemWrites, startCheckout, openBillingPortal, refreshAccount } from './account';
@@ -1761,6 +1761,12 @@ export default function App() {
   };
 
   const handleAddStep = () => {
+    let devices: string[] = [];
+    try { devices = JSON.parse(stepInput.aparatologySettings || '[]'); } catch (e) {}
+    if (!stepInput.customProductName.trim() && !(stepInput.applicationDescription || '').trim() && devices.length === 0) {
+      showToastMsg('El paso está vacío: indica un producto, una descripción o la aparatología.', 'error');
+      return;
+    }
     if (editingStepIndex !== null) {
       setCurrentSteps(prev => {
         const nextSteps = [...prev];
@@ -1987,6 +1993,10 @@ export default function App() {
   };
 
   const handleAddPrescription = () => {
+    if (!presInput.customProductName.trim() && !(presInput.dosageInstructions || '').trim()) {
+      showToastMsg('La recomendación está vacía: indica un producto o el modo de aplicación.', 'error');
+      return;
+    }
     const finalStepName = presInput.stepName === 'Otro' ? (presInput.customStepName || 'Otro') : presInput.stepName;
     const finalProductName = presInput.customProductName.trim() || 'Sin producto';
     const finalBrand = presInput.customBrand.trim() || 'N/A';
@@ -2119,11 +2129,59 @@ export default function App() {
   // ----------------------------------------------------
   // SAVE ENTIRE CLINICAL SHEET (ACID Transaction)
   // ----------------------------------------------------
+  // Alergias y condiciones referidas contra TODO lo capturado: pasos de cabina, apoyo en casa y aparatología
+  const clinicalRiskAlerts = () => {
+    const items = [...currentSteps, ...prescriptionsList].map(x => ({
+      name: x.customProductName || x.productDetails?.name || '',
+      brandLine: x.customBrand || x.productDetails?.brandLine,
+      productType: x.productDetails?.productType,
+      activeIngredients: x.customActiveIngredients || x.productDetails?.activeIngredients
+    }));
+    const devices = currentSteps.flatMap(step => {
+      try { return JSON.parse(step.aparatologySettings || '[]') as string[]; } catch (e) { return []; }
+    });
+    const allergy = findAllergyConflicts(parseAllergyList(patientForm.allergies, patientForm.allergiesCosmetics), items)
+      .map(c => ({
+        severity: 'danger' as const,
+        title: `Alergia referida: ${c.allergen}`,
+        message: `«${c.productName}» contiene «${c.matchedTerm}». Confirma con la clienta o sustituye el producto.`,
+        activesInvolved: [c.matchedTerm]
+      }));
+    const conditions = findConditionConflicts([patientForm.medicalConditions, patientForm.currentMedications], items, devices);
+    return [...allergy, ...conditions].filter((a, i, all) => all.findIndex(b => b.title === a.title && b.message === a.message) === i);
+  };
+
+  // Devuelve el motivo si algún dato es imposible. Lo ya guardado sin cambios en teléfono no se bloquea.
+  const patientDataError = (storedPhone?: string): string | null => {
+    const today = toLocalDateInput(new Date().toISOString());
+    const dob = patientForm.dateOfBirth;
+    if (dob && (dob > today || dob < '1900-01-01')) return 'Revisa la fecha de nacimiento: no puede ser futura ni anterior a 1900.';
+    const visit = patientForm.visitDate;
+    if (visit && (visit > today || visit < '1990-01-01')) return 'Revisa la fecha de sesión: no puede ser futura ni anterior a 1990.';
+    const phone = patientForm.phone.trim();
+    const digits = phone.replace(/\D/g, '');
+    if (phone !== storedPhone?.trim() && (!/^\+?[\d\s().-]+$/.test(phone) || digits.length < 10 || digits.length > 15)) {
+      return 'Revisa el teléfono: deben ser al menos 10 dígitos.';
+    }
+    return null;
+  };
+
   const handleSaveConsultation = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!patientForm.firstName || !patientForm.lastName || !patientForm.phone) {
       showToastMsg('Nombre, apellido y teléfono del paciente son obligatorios.', 'error');
+      return;
+    }
+
+    const dataError = patientDataError(selectedPatientId ? patients.find(p => p.id === selectedPatientId)?.phoneEncrypted : undefined);
+    if (dataError) {
+      showToastMsg(dataError, 'error');
+      return;
+    }
+
+    const risks = clinicalRiskAlerts();
+    if (risks.length > 0 && !window.confirm(`ATENCIÓN, hay alertas clínicas:\n\n${risks.map(r => `• ${r.title}`).join('\n')}\n\n¿Guardar de todos modos?`)) {
       return;
     }
 
@@ -2155,7 +2213,7 @@ export default function App() {
         folio: existingPatient?.folio || await folioForNewPatient(patientForm.firstName, patientForm.lastName),
         firstNameEncrypted: patientForm.firstName, // Store decrypted locally for ease of UI display
         lastNameEncrypted: patientForm.lastName,
-        dateOfBirth: patientForm.dateOfBirth || '2000-01-01',
+        dateOfBirth: patientForm.dateOfBirth || '',
         emailHashed: emailH,
         phoneEncrypted: patientForm.phone,
         createdAt: existingPatient?.createdAt || new Date().toISOString(),
@@ -2190,10 +2248,11 @@ export default function App() {
         allergies: patientForm.allergies || '',
         medicalConditions: patientForm.medicalConditions || '',
         recommendations: patientForm.recommendations || '',
-        consentAccepted: isTouchDevice ? signatureValid : (patientForm.consentAccepted || false),
+        // La firma capturada en tablet se conserva aunque la edición se haga en computadora
+        consentAccepted: isTouchDevice ? ((patientForm.consentAccepted || false) || signatureValid) : (patientForm.consentAccepted || false),
         beforeImageUrl: patientForm.beforeImageUrl || undefined,
         afterImageUrl: patientForm.afterImageUrl || undefined,
-        signatureData: isTouchDevice ? (patientForm.signatureData || undefined) : undefined
+        signatureData: patientForm.signatureData || undefined
       };
 
       const finalSteps = currentSteps.map(s => ({ ...s, consultationId }));
@@ -2324,6 +2383,8 @@ export default function App() {
       clinicalNotes: '',
       state: 'Borrador',
       visitDate: '',
+      consentAccepted: false,
+      signatureData: '',
       surgicalHistory: anam ? (anam.surgicalHistory || '') : '',
       allergiesCosmetics: anam ? (anam.allergiesCosmetics || '[]') : '[]',
       currentMedications: anam ? (anam.currentMedications || '[]') : '[]',
@@ -2331,6 +2392,7 @@ export default function App() {
       recommendations: latestConsultation ? (latestConsultation.recommendations || '') : '',
     }));
 
+    setSignatureValid(false);
     setCurrentSteps([]);
     setPrescriptionsList([]);
     if (latestConsultation) {
@@ -2722,7 +2784,7 @@ export default function App() {
         id: patientForm.id || 'P-0001',
         firstNameEncrypted: patientForm.firstName || 'Paciente',
         lastNameEncrypted: patientForm.lastName || 'Prueba',
-        dateOfBirth: patientForm.dateOfBirth || '2000-01-01',
+        dateOfBirth: patientForm.dateOfBirth || '',
         emailHashed: '',
         phoneEncrypted: patientForm.phone || '0000000000',
         createdAt: '',
@@ -5230,15 +5292,15 @@ export default function App() {
                   </div>
                   <div className="flex flex-col gap-2">
                     <label className="text-[10px] font-bold text-slate-400 dark:text-luxe-400 uppercase tracking-widest ml-1">Fecha de Nacimiento</label>
-                    <input type="date" value={patientForm.dateOfBirth} onChange={e => setPatientForm(prev => ({ ...prev, dateOfBirth: e.target.value }))} className="smart-input w-full px-4 py-3 rounded-xl text-sm" />
+                    <input type="date" value={patientForm.dateOfBirth} min="1900-01-01" max={toLocalDateInput(new Date().toISOString())} onChange={e => setPatientForm(prev => ({ ...prev, dateOfBirth: e.target.value }))} className="smart-input w-full px-4 py-3 rounded-xl text-sm" />
                   </div>
                   <div className="flex flex-col gap-2">
                     <label className="text-[10px] font-bold text-slate-400 dark:text-luxe-400 uppercase tracking-widest ml-1">Fecha de Sesión</label>
-                    <input type="date" value={patientForm.visitDate} max="9999-12-31" onChange={e => setPatientForm(prev => ({ ...prev, visitDate: e.target.value }))} className="smart-input w-full px-4 py-3 rounded-xl text-sm" />
+                    <input type="date" value={patientForm.visitDate} min="1990-01-01" max={toLocalDateInput(new Date().toISOString())} onChange={e => setPatientForm(prev => ({ ...prev, visitDate: e.target.value }))} className="smart-input w-full px-4 py-3 rounded-xl text-sm" />
                   </div>
                   <div className="flex flex-col gap-2">
                     <label className="text-[10px] font-bold text-slate-400 dark:text-luxe-400 uppercase tracking-widest ml-1">Teléfono</label>
-                    <input type="text" value={patientForm.phone} onChange={e => setPatientForm(prev => ({ ...prev, phone: e.target.value }))} required placeholder="Teléfono..." className="smart-input w-full px-4 py-3 rounded-xl text-sm" />
+                    <input type="tel" inputMode="tel" value={patientForm.phone} onChange={e => setPatientForm(prev => ({ ...prev, phone: e.target.value }))} required placeholder="Teléfono..." className="smart-input w-full px-4 py-3 rounded-xl text-sm" />
                   </div>
                   <div className="flex flex-col gap-2">
                     <label className="text-[10px] font-bold text-slate-400 dark:text-luxe-400 uppercase tracking-widest ml-1">Correo (opcional)</label>
@@ -5291,7 +5353,9 @@ export default function App() {
                   </div>
                   <div className="flex flex-col gap-2">
                     <label className="text-[10px] font-bold text-slate-400 dark:text-luxe-400 uppercase tracking-widest ml-1">Fototipo Fitzpatrick</label>
-                    <input type="number" min="1" max="6" value={patientForm.fitzpatrickScale} onChange={e => setPatientForm(prev => ({ ...prev, fitzpatrickScale: parseInt(e.target.value) || 1 }))} className="smart-input w-full px-4 py-3 rounded-xl text-sm" />
+                    <select value={patientForm.fitzpatrickScale} onChange={e => setPatientForm(prev => ({ ...prev, fitzpatrickScale: Number(e.target.value) }))} aria-label="Fototipo Fitzpatrick" className="smart-input w-full px-4 py-3 rounded-xl text-sm">
+                      {['I', 'II', 'III', 'IV', 'V', 'VI'].map((roman, i) => <option key={roman} value={i + 1}>{`Tipo ${roman}`}</option>)}
+                    </select>
                   </div>
                   <SuggestField
                     label="Protocolo"
@@ -5346,6 +5410,7 @@ export default function App() {
                       className="w-5 h-5 rounded accent-amber-500 shrink-0"
                     />
                     <ShieldCheck className="w-5 h-5 text-amber-500 shrink-0" />
+                    {patientForm.signatureData && <img src={patientForm.signatureData} alt="Firma del paciente" className="h-10 w-24 object-contain bg-white rounded-md border border-slate-200 shrink-0" />}
                     <div>
                       <span className="font-bold text-xs text-slate-800 dark:text-white block">Consentimiento Informado Clínico</span>
                       <span className="text-[10px] text-slate-400">
@@ -5579,6 +5644,16 @@ export default function App() {
                     <Layers className="w-4 h-4 text-bronze-500" />
                     Diseñador de Procedimiento (Fases de Cabina)
                   </h3>
+
+                  {clinicalRiskAlerts().map(alert => (
+                    <div key={alert.title + alert.message} role="alert" className="p-3.5 rounded-xl border flex items-start gap-3 text-xs bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300">
+                      <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <span className="font-bold block">{alert.title}</span>
+                        <p className="opacity-90">{alert.message}</p>
+                      </div>
+                    </div>
+                  ))}
                   
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 bg-slate-500/5 p-6 rounded-[24px] border border-slate-200/20">
                     <div className="lg:col-span-5 space-y-4 flex flex-col justify-between">
@@ -5870,21 +5945,7 @@ export default function App() {
 
                   {/* Banner de Alertas Clínicas de Seguridad e Incompatibilidad de Activos */}
                   {(() => {
-                    const alerts = analyzePrescriptionSafety(prescriptionsList);
-                    findAllergyConflicts(
-                      parseAllergyList(patientForm.allergies, patientForm.allergiesCosmetics),
-                      prescriptionsList.map(pr => ({
-                        name: pr.customProductName || pr.productDetails?.name || '',
-                        brandLine: pr.customBrand || pr.productDetails?.brandLine,
-                        productType: pr.productDetails?.productType,
-                        activeIngredients: pr.customActiveIngredients || pr.productDetails?.activeIngredients
-                      }))
-                    ).forEach(c => alerts.unshift({
-                      severity: 'danger',
-                      title: `Alergia referida: ${c.allergen}`,
-                      message: `«${c.productName}» contiene «${c.matchedTerm}». Confirma con la clienta o sustituye el producto.`,
-                      activesInvolved: [c.matchedTerm]
-                    }));
+                    const alerts = [...clinicalRiskAlerts(), ...analyzePrescriptionSafety(prescriptionsList)];
                     if (alerts.length === 0) return null;
                     return (
                       <div className="space-y-2 animate-fade-in">
@@ -7597,7 +7658,7 @@ export default function App() {
                               </span>
                             </h3>
                             <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1 text-[11px] text-slate-500 dark:text-luxe-300">
-                              <span>📅 Nacimiento: <strong>{pat.dateOfBirth}</strong> ({ageStr})</span>
+                              <span>📅 Nacimiento: <strong>{pat.dateOfBirth || 'Sin dato'}</strong>{pat.dateOfBirth && ` (${ageStr})`}</span>
                               <span>📞 Cel: {pat.phoneEncrypted}</span>
                               {latestConsultation && (
                                 <span className="text-bronze-600 dark:text-bronze-400">⚡ Biotipo Reciente: <strong>{latestConsultation.skinBiotype}</strong></span>
@@ -7630,7 +7691,7 @@ export default function App() {
                               <div className="space-y-3 text-xs">
                                 <div>
                                   <span className="block text-[9px] text-slate-400 uppercase">Edad actual</span>
-                                  <span className="font-semibold text-slate-700 dark:text-luxe-100">{ageStr} ({pat.dateOfBirth})</span>
+                                  <span className="font-semibold text-slate-700 dark:text-luxe-100">{pat.dateOfBirth ? `${ageStr} (${pat.dateOfBirth})` : 'Sin dato'}</span>
                                 </div>
                                 <div>
                                   <span className="block text-[9px] text-slate-400 uppercase">Teléfono de contacto</span>
@@ -7843,7 +7904,7 @@ export default function App() {
               phone: a.phone || prev.phone,
               email: a.email || prev.email,
               allergies: a.allergies || prev.allergies,
-              medicalConditions: a.conditions || prev.medicalConditions,
+              medicalConditions: [a.conditions || prev.medicalConditions, a.pregnancy === 'embarazo' ? 'Embarazo' : a.pregnancy === 'lactancia' ? 'Lactancia' : ''].filter(Boolean).join(', '),
               currentMedications: a.medications ? JSON.stringify(a.medications.split(/[,;\n]/).map(x => x.trim()).filter(Boolean)) : prev.currentMedications,
               clinicalNotes: [prev.clinicalNotes, notes && `— Historia clínica por enlace —\n${notes}`].filter(Boolean).join('\n\n')
             }));
