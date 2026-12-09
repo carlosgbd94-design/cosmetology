@@ -29,6 +29,19 @@ export function GlassPillTabs({ items, value, onChange, variant = 'inline', clas
   }, []);
 
   useLayoutEffect(() => { measure(true); }, [local, items.length, measure]);
+  // data-more="left|right|both": hay opciones fuera de la vista (el CSS desvanece ese borde)
+  React.useEffect(() => {
+    const box = ref.current; if (!box) return;
+    const update = () => {
+      const left = box.scrollLeft > 4;
+      const right = box.scrollLeft + box.clientWidth < box.scrollWidth - 4;
+      box.dataset.more = left && right ? 'both' : left ? 'left' : right ? 'right' : '';
+    };
+    update();
+    box.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => { box.removeEventListener('scroll', update); window.removeEventListener('resize', update); };
+  }, [items.length]);
   useLayoutEffect(() => {
     const box = ref.current; if (!box) return;
     const ro = new ResizeObserver(() => measure(false));

@@ -5,7 +5,6 @@ import { db, executeQuery, executeBatch, seedTables, saveConsultationTransaction
 import { syncClinicalWithRemote } from './clinicalSync';
 import { markSettingChanged, syncSettings, onSettingsApplied, overrideSettingKey } from './syncedSettings';
 import { Patient, Anamnesis, Product, Consultation, ConsultationStep, Prescription, ConsultationState } from './types';
-import { validateStateTransition } from './stateMachine';
 import { decryptData, sha256 } from './crypto';
 import { AgendaTab, useAgendaData, ClientRef } from './AgendaTab';
 import { FinanceTab, useFinanceData } from './FinanceTab';
@@ -53,6 +52,15 @@ const SignatureKioskModal = lazyNamed<any>(() => import('./SignaturePad'), 'Sign
 // useEffects de autoguardado/restauración cerca de resetPatientForm). Persiste solo en este
 // dispositivo/navegador; no viaja a Turso.
 const FICHA_DRAFT_KEY = 'dermatique_ficha_draft_v1';
+
+// Pasos de captura de la ficha; el id es el estado que se guarda en la consulta.
+const FICHA_STEPS: { id: ConsultationState; label: string; title: string }[] = [
+  { id: 'Borrador', label: 'Datos', title: 'Datos del paciente' },
+  { id: 'Admision', label: 'Admisión', title: 'Alergias, condiciones, valoración de la piel y mapa facial' },
+  { id: 'Consentimiento', label: 'Consentimiento', title: 'Consentimiento informado y firma' },
+  { id: 'Tratamiento', label: 'Tratamiento', title: 'Fotografías y protocolo en cabina' },
+  { id: 'Evaluacion', label: 'En casa', title: 'Recomendaciones y apoyo en casa' }
+];
 
 // ISO -> 'YYYY-MM-DD' en hora local (lo que espera <input type="date">).
 const toLocalDateInput = (iso?: string): string => {
@@ -1630,17 +1638,51 @@ export default function App() {
   // ----------------------------------------------------
   // PROCEDURAL STATE MACHINE DESIGNER
   // ----------------------------------------------------
-  const updateState = (newState: ConsultationState) => {
-    if (validateStateTransition(patientForm.state, newState)) {
-      setPatientForm(prev => ({ ...prev, state: newState }));
-      showToastMsg(`Estado cambiado a ${newState}`, 'success');
-    } else {
-      showToastMsg(`Transición de ${patientForm.state} a ${newState} no permitida.`, 'error');
+  // La ficha se captura por pasos. En una consulta nueva el estado avanza solo con el paso más lejano
+  // visitado; en una ya guardada no cambia por navegar (se elige en el último paso).
+  const goToStep = (index: number) => {
+    const next = Math.max(0, Math.min(FICHA_STEPS.length - 1, index));
+    setFichaStep(next);
+    if (!activeConsultationId) {
+      setPatientForm(prev => {
+        const reached = Math.max(FICHA_STEPS.findIndex(step => step.id === prev.state), next);
+        return { ...prev, state: FICHA_STEPS[reached].id };
+      });
     }
+    document.getElementById('ficha-top')?.scrollIntoView({ block: 'start' });
   };
+
+  // Si falta algo, lleva al paso donde está el campo y muestra ahí el mensaje del navegador
+  const submitFicha = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const bad = e.currentTarget.querySelector<HTMLInputElement>('input:invalid, select:invalid, textarea:invalid');
+    if (bad) {
+      const step = bad.closest<HTMLElement>('[data-step]');
+      if (step) setFichaStep(Number(step.dataset.step));
+      window.setTimeout(() => { bad.scrollIntoView({ block: 'center' }); bad.reportValidity(); }, 80);
+      return;
+    }
+    handleSaveConsultation(e);
+  };
+
+  // El menú de módulos se esconde al bajar para no tapar los campos
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 8) return;
+      setDockHidden(y > last && y > 120);
+      last = y;
+    };
+    setDockHidden(false);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [activeTab]);
 
   // -----------------------------------------  // Ref to target clinical notes textarea directly for autofocus
   const notesTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [fichaStep, setFichaStep] = useState(0);
+  const [dockHidden, setDockHidden] = useState(false);
 
   // MAPA FACIAL CLÍNICO INTERACTIVO (SVG sobre la foto de referencia)
   // ----------------------------------------------------
@@ -2652,6 +2694,7 @@ export default function App() {
     }
     localStorage.removeItem(FICHA_DRAFT_KEY);
     setDraftSavedAt(null);
+    setFichaStep(0);
     setSelectedPatientId('');
     setActiveConsultationId('');
     setCustomConditionInput('');
@@ -2902,6 +2945,7 @@ export default function App() {
     
     setCurrentSteps(steps.sort((a, b) => a.stepOrder - b.stepOrder));
     setPrescriptionsList(prescriptions);
+    setFichaStep(0);
     setActiveTab('generator');
     showToastMsg('Expediente cargado en el Generador.', 'success');
   };
@@ -5048,7 +5092,7 @@ export default function App() {
                 const who = account?.email || (isMaster ? 'Clave maestra' : tk ? `Licencia …${tk.slice(-4)}` : '');
                 if (!who) return null;
                 const title = isMaster ? 'Estás usando la clave maestra: ves los datos originales (tablas sin prefijo).' : `Cuenta activa: ${who}. Tus datos están separados de los de otras cuentas.`;
-                return (<div data-testid="account-chip" className="chip chip-ink chip-bare hidden sm:flex max-w-[220px]" title={title}><User className="w-3 h-3 text-amber-500 shrink-0" /><span className="truncate">{who}</span></div>);
+                return (<div className="hidden sm:block"><div data-testid="account-chip" className="chip chip-ink chip-bare max-w-[220px]" title={title}><User className="w-3 h-3 text-amber-500 shrink-0" /><span className="truncate">{who}</span></div></div>);
               })()}
               {licenseDevices && (
                 <div
@@ -5109,7 +5153,7 @@ export default function App() {
           ariaLabel="Módulos"
           value={activeTab}
           onChange={id => setActiveTab(id as any)}
-          className={`pill-dock ${activeTab === 'generator' && activeConsultationId ? 'dock-raised' : ''}`}
+          className={`pill-dock ${activeTab === 'generator' ? 'dock-raised' : ''} ${dockHidden ? 'dock-hidden' : ''}`}
           items={(['dashboard', 'generator', 'agenda', 'finanzas', 'atlas', 'inventory', 'records'] as const).filter(tab => canUseModule(tab)).map(tab => ({
             id: tab,
             testid: `tab-${tab}`,
@@ -5119,7 +5163,7 @@ export default function App() {
       </div>
 
       {/* Main Workspace */}
-      <main key={activeTab} className="max-w-7xl mx-auto px-6 mt-8 tab-enter">
+      <main key={activeTab} className="app-main max-w-7xl mx-auto px-3 sm:px-6 mt-8 tab-enter">
         
         {/* TAB 1: GENERADOR CLINICO */}
         {lockedFeature(activeTab) && (
@@ -5148,11 +5192,11 @@ export default function App() {
           <FinanceTab clinic={getBrand().name} clients={agendaClients} appointments={agendaData.appointments} services={agendaData.services} data={financeData} onNotify={showToastMsg} />
         )}
         {activeTab === 'generator' && (
-          <div className={`space-y-8 ${activeConsultationId ? 'pb-24' : ''}`}>
+          <div className="space-y-8 pb-24">
             <div className="liquid-glass rounded-[32px] p-8 md:p-10 relative overflow-hidden">
               <div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-bronze-500/10 blur-[100px] pointer-events-none" />
 
-              <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-5 mb-8 pb-6 border-b border-slate-200/50 dark:border-white/5">
+              <div id="ficha-top" className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-5 mb-8 pb-6 border-b border-slate-200/50 dark:border-white/5 scroll-mt-28">
                 <div>
                   <h1 className="font-outfit text-2xl font-bold text-slate-800 dark:text-white">Ficha de Diagnóstico Estético</h1>
                   <p className="text-slate-500 dark:text-luxe-300 text-xs mt-1">Valoración cutánea y recomendación cosmética profesional</p>
@@ -5175,27 +5219,15 @@ export default function App() {
                     </div>
                   )}
                 </div>
-                <div className="flex flex-col items-start md:items-end gap-2 w-full md:w-auto">
-                  {/* Clinical Workflow Phases Controller: en escritorio son píldoras compactas alineadas
-                      a la derecha; en táctil se apilan a ancho completo, sin scroll oculto, y cada botón
-                      crece a un tamaño de toque real (min 44px de alto) en vez de comprimirse hasta cortar texto. */}
-                  <div className="flex flex-col items-start md:items-end w-full md:w-auto">
-                    <span className="text-[9px] font-extrabold uppercase text-slate-400 dark:text-luxe-400 tracking-widest mb-1">Fase del Proceso Clínico</span>
-                    <GlassPillTabs
-                      ariaLabel="Fase del proceso clínico"
-                      value={patientForm.state}
-                      onChange={id => updateState(id as ConsultationState)}
-                      className="w-full md:w-auto"
-                      items={([
-                        ['Borrador', 'Borrador', 'Borrador inicial / Notas preliminares de cabina'],
-                        ['Admision', 'Admisión', 'Ficha biográfica, motivos de consulta y anamnesis médica'],
-                        ['Consentimiento', 'Consentimiento', 'Consentimiento legal firmado e identificación oficial del paciente'],
-                        ['Tratamiento', 'Tratamiento', 'Protocolo de tratamiento en cabina y activos aplicados'],
-                        ['Evaluacion', 'Evaluación', 'Resultados clínicos obtenidos, apoyo domiciliario y recomendaciones']
-                      ] as const).map(([id, label, title]) => ({ id, label, title }))}
-                    />
-                  </div>
-                </div>
+                <nav aria-label="Pasos de la ficha" role="tablist" className="ficha-steps">
+                  {FICHA_STEPS.map((step, i) => (
+                    <button key={step.id} type="button" role="tab" aria-selected={fichaStep === i} title={step.title}
+                      data-active={fichaStep === i} data-done={i < fichaStep} onClick={() => goToStep(i)}>
+                      <span className="ficha-num">{i + 1}</span>
+                      <span className="ficha-name">{step.label}</span>
+                    </button>
+                  ))}
+                </nav>
               </div>
 
               {activeConsultationId && (
@@ -5224,7 +5256,8 @@ export default function App() {
                   </button>
                 </div>
               )}
-              <form id="ficha-consulta-form" onSubmit={handleSaveConsultation} className="space-y-6">
+              <form id="ficha-consulta-form" onSubmit={submitFicha} noValidate className="space-y-6">
+                <div data-step="0" className={fichaStep === 0 ? 'space-y-6' : 'hidden'}>
                 {/* Seguimiento de Pacientes */}
                 <div className="bg-slate-50/50 dark:bg-white/5 p-5 rounded-2xl border border-slate-200/50 dark:border-white/5 space-y-4">
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -5369,7 +5402,9 @@ export default function App() {
                     inputClassName="smart-input w-full px-4 py-3 rounded-xl text-sm"
                   />
                 </div>
+                </div>
 
+                <div data-step="2" className={fichaStep === 2 ? 'space-y-6' : 'hidden'}>
                 {/* Consentimiento Informado: checkbox en escritorio (no hay paciente frente a un mouse
                     para firmar), firma táctil real en iPad/tablet (sí lo hay, en el punto de consulta). */}
                 {isTouchDevice ? (
@@ -5431,7 +5466,9 @@ export default function App() {
                     onDone={() => setIsSignatureKioskOpen(false)}
                   />
                 )}
+                </div>
 
+                <div data-step="1" className={fichaStep === 1 ? 'space-y-6' : 'hidden'}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <SuggestField
                     label="Alergias"
@@ -5600,7 +5637,9 @@ export default function App() {
                     </div>
                   </div>
                 </div>
+                </div>
 
+                <div data-step="4" className={fichaStep === 4 ? 'space-y-6' : 'hidden'}>
                 {/* Recomendaciones y Sugerencias de Apoyo */}
                 <div className="flex flex-col gap-2">
                   <label className="text-[10px] font-bold text-slate-400 dark:text-luxe-400 uppercase tracking-widest ml-1">Recomendaciones y Sugerencias de Apoyo (Opcional - Rutinas de lavado, hábitos, etc.)</label>
@@ -5629,7 +5668,9 @@ export default function App() {
                     );
                   })()}
                 </div>
+                </div>
 
+                <div data-step="3" className={fichaStep === 3 ? 'space-y-6' : 'hidden'}>
                 {/* Fotografías Antes / Después */}
                 <BeforeAfterSlider
                   beforeImages={parseImageList(patientForm.beforeImageUrl)}
@@ -5895,7 +5936,9 @@ export default function App() {
                     )}
                   </div>
                 </div>
+                </div>
 
+                <div data-step="4" className={fichaStep === 4 ? 'space-y-6' : 'hidden'}>
                 {/* Protocolos de Apoyo en Casa (Rediseño Vanguardista Cosmetológico) */}
                 <div className="liquid-glass-light rounded-2xl p-6 border border-slate-200/50 dark:border-white/5 space-y-6">
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/50 dark:border-white/5 pb-4">
@@ -6312,27 +6355,19 @@ export default function App() {
                     </div>
                   </div>
                 </div>
+                </div>
 
-
-                {/* Final Form Operations: en escritorio son 3 botones en fila alineados a la derecha;
-                    en touch se apilan a ancho completo (misma altura de padding para los 3) para que
-                    ninguno se corte ni el texto se parta en varias líneas dentro de un botón angosto. */}
-                <div className="flex flex-col touch:gap-2.5 md:flex-row justify-end gap-4 pt-6 border-t border-slate-200/50 dark:border-white/5">
-                  <button type="button" onClick={() => resetPatientForm()} className="touch:w-full touch:py-3.5 touch:order-3 px-5 py-3 rounded-xl text-slate-500 dark:text-luxe-300 hover:bg-slate-100 dark:hover:bg-white/5 text-xs font-semibold tracking-wide">
-                    Limpiar Ficha
-                  </button>
-                  <button type="button" onClick={() => setIsPdfModalOpen(true)} className="touch:w-full touch:py-3.5 bg-gradient-to-r from-amber-500 to-bronze-600 hover:brightness-110 text-white px-6 py-3 rounded-xl text-xs font-bold shadow-lg transition-all flex items-center justify-center gap-2">
-                    <FileText className="w-4 h-4 shrink-0" /> Exportar PDF Directo
-                  </button>
-                  <button type="submit" className="touch:w-full touch:py-3.5 bg-gradient-to-r from-bronze-500 to-bronze-600 hover:brightness-110 text-white px-8 py-3 rounded-xl text-xs font-bold shadow-lg transition-all flex items-center justify-center gap-2">
-                    <Save className="w-4 h-4 shrink-0" /> Guardar Ficha Paciente
-                  </button>
+                <div data-step="4" className={fichaStep === 4 ? 'flex flex-wrap items-center gap-3 pt-4 border-t border-slate-200/50 dark:border-white/5' : 'hidden'}>
+                  <label htmlFor="ficha-estado" className="text-xs font-semibold text-slate-600 dark:text-luxe-200">Estado del expediente</label>
+                  <select id="ficha-estado" value={patientForm.state} onChange={e => setPatientForm(prev => ({ ...prev, state: e.target.value as ConsultationState }))} className="smart-input text-sm rounded-xl">
+                    {FICHA_STEPS.map(step => <option key={step.id} value={step.id}>{step.id === 'Admision' ? 'Admisión' : step.id === 'Evaluacion' ? 'Evaluación' : step.id}</option>)}
+                  </select>
                 </div>
               </form>
             </div>
 
             {/* Rutinas Preestablecidas de Apoyo en Casa */}
-            <div className="liquid-glass rounded-3xl p-8 space-y-6 border border-slate-200/50 dark:border-white/5">
+            <div className={fichaStep === 4 ? 'liquid-glass rounded-3xl p-8 space-y-6 border border-slate-200/50 dark:border-white/5' : 'hidden'}>
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                   <h2 className="font-outfit text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
@@ -6851,7 +6886,7 @@ export default function App() {
             </div>
 
             {/* Analytics Summary */}
-            <div className="liquid-glass rounded-3xl p-8">
+            <div className={fichaStep === 0 ? 'liquid-glass rounded-3xl p-8' : 'hidden'}>
               <div className="flex justify-between items-center mb-6">
                 <div>
                   <h2 className="font-sora text-xl font-bold text-slate-900 dark:text-white">Análisis de Biotipos en Consulta</h2>
@@ -7819,36 +7854,25 @@ export default function App() {
         )}
       </main>
 
-      {/* Barra fija de Guardar/Cancelar: visible en todo momento (sin importar el scroll) mientras se
-          edita una consulta ya guardada, para que quede claro cómo confirmar o descartar la edición. */}
-      {activeTab === 'generator' && activeConsultationId && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-luxe-900/95 backdrop-blur-md border-t border-slate-200/50 dark:border-white/5 shadow-[0_-4px_20px_rgba(0,0,0,0.12)] animate-slide-up">
-          <div className="max-w-7xl mx-auto px-6 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-luxe-200">
-              <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-              <span className="font-semibold">
-                Editando a <span className="text-amber-600 dark:text-amber-400">{`${patientForm.firstName} ${patientForm.lastName}`.trim() || 'paciente'}</span>
-                <span className="hidden sm:inline text-slate-400 dark:text-luxe-400 font-mono font-normal"> · {activeConsultationId}</span>
-              </span>
+      {/* Barra fija de la ficha: moverse entre pasos y guardar sin tener que bajar hasta el final */}
+      {activeTab === 'generator' && (
+        <div className="ficha-bar">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 sm:pr-24">
+            <div className="hidden md:block min-w-0 truncate text-xs font-semibold text-slate-600 dark:text-luxe-200">
+              {activeConsultationId
+                ? <>Editando a <span className="text-amber-700 dark:text-amber-400">{`${patientForm.firstName} ${patientForm.lastName}`.trim() || 'paciente'}</span></>
+                : <>Paso {fichaStep + 1} de {FICHA_STEPS.length}: {FICHA_STEPS[fichaStep].title}</>}
             </div>
-            <div className="flex items-center gap-3 w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveConsultationId('');
-                  resetPatientForm();
-                  showToastMsg('Edición cancelada.', 'success');
-                }}
-                className="flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-luxe-200 hover:bg-slate-100 dark:hover:bg-white/5 border border-slate-200 dark:border-white/10 transition-all"
-              >
-                Cancelar Edición
-              </button>
-              <button
-                type="submit"
-                form="ficha-consulta-form"
-                className="flex-1 sm:flex-none px-6 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-bronze-500 to-bronze-600 hover:brightness-110 shadow-md flex items-center justify-center gap-2 transition-all"
-              >
-                <Save className="w-3.5 h-3.5" /> Guardar Cambios
+            <div className="flex items-center gap-2 w-full md:w-auto justify-end">
+              <button type="button" className="ficha-btn" onClick={() => {
+                if (activeConsultationId) { setActiveConsultationId(''); resetPatientForm(); showToastMsg('Edición cancelada.', 'success'); }
+                else resetPatientForm();
+              }}>{activeConsultationId ? 'Cancelar' : 'Limpiar'}</button>
+              <button type="button" className="ficha-btn" onClick={() => setIsPdfModalOpen(true)} aria-label="Exportar PDF"><FileText className="w-4 h-4" /> <span className="hidden sm:inline">PDF</span></button>
+              <button type="button" className="ficha-btn" onClick={() => goToStep(fichaStep - 1)} disabled={fichaStep === 0} aria-label="Paso anterior">‹ <span className="hidden sm:inline">Anterior</span></button>
+              <button type="button" className="ficha-btn" onClick={() => goToStep(fichaStep + 1)} disabled={fichaStep === FICHA_STEPS.length - 1} aria-label="Paso siguiente"><span className="hidden sm:inline">Siguiente</span> ›</button>
+              <button type="submit" form="ficha-consulta-form" className="ficha-btn ficha-btn-main">
+                <Save className="w-4 h-4" /> {activeConsultationId ? 'Guardar cambios' : 'Guardar'}
               </button>
             </div>
           </div>
@@ -7970,7 +7994,7 @@ export default function App() {
 
       {/* Floating Support Button */}
       {isLogged && (
-        <div className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-50">
+        <div className={`fixed right-4 md:right-6 z-50 ${activeTab === 'generator' ? 'bottom-36 md:bottom-20' : 'bottom-24 md:bottom-6'}`}>
           <button
             onClick={() => setIsReportModalOpen(true)}
             className="w-14 h-14 bg-gradient-to-tr from-luxe-500 to-luxe-600 rounded-full flex items-center justify-center text-white shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all animate-bounce-slow border-2 border-white/20"
