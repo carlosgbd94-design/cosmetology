@@ -336,7 +336,7 @@ function SuggestChips({ value, onChange, options, maxChips = 6 }: SuggestChipsPr
   };
 
   return (
-    <div className="flex flex-wrap gap-1.5 -mt-1">
+    <div className="flex flex-wrap gap-1.5 mt-2">
       {matches.map(m => (
         <button
           key={m}

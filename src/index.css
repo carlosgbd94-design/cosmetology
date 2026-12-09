@@ -486,7 +486,11 @@ tbody tr { transition: background-color 0.2s ease; }
 
 /* Relleno por defecto con especificidad 0: las clases px-/pl-/py- de Tailwind siempre ganan
    (antes .smart-input pisaba pl-10 y el icono de búsqueda quedaba encima del texto). */
-:where(.smart-input) { padding: 0.5rem 0.75rem; }
+/* Va en la capa "components": le gana al reset de Tailwind (input { padding: 0 }) y las utilidades
+   (px-4, py-3, pl-10...) la siguen pudiendo sobrescribir. */
+@layer components {
+  .smart-input { padding: 0.625rem 0.75rem; }
+}
 .search-field { position: relative; }
 .search-field > svg { position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); width: 1rem; height: 1rem; color: #A0603F; pointer-events: none; }
 .search-field > .smart-input { padding-left: 2.5rem; }
